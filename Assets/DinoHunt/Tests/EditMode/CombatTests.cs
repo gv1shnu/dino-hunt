@@ -72,6 +72,68 @@ namespace DinoHunt.Tests
             Assert.AreEqual(1, sink.Count("match_end"));
         }
 
+        // Every soldier shoots the first living enemy, always, so a 1v1 trades shots tick for tick.
+        private sealed class ShootOnSightBrain : IAgentBrain
+        {
+            public Decision Decide(Agent agent, WorldView world)
+            {
+                foreach (var other in world.Agents)
+                    if (other.IsAlive && other.Team != agent.Team)
+                        return new Decision { Type = ActionType.Engage, TargetEnemy = other, Destination = other.Position, Intent = "shooting" };
+                return new Decision { Type = ActionType.Hold, Destination = agent.Position, Intent = "holding" };
+            }
+        }
+
+        private static InMemoryEventSink RunDoubleKill(int raptorCount)
+        {
+            var sink = new InMemoryEventSink();
+            var points = ClosePoints();
+            points.Nest = new Vector3(0f, 0f, 500f); // raptors stay far from the shootout
+            var config = new MatchConfig { seed = 1, teamSize = 1, eggCount = 1, raptorCount = raptorCount };
+            config.rifle.damage = config.agentHealth; // one shot each, fired on the same tick
+            var sim = new Simulation(config, points, new StraightPathfinder(), new AlwaysVisibleLineOfSight(), sink, brain: new ShootOnSightBrain());
+            sim.Start();
+            for (int i = 0; i < 60 && sim.IsRunning; i++) sim.Step();
+
+            Assert.IsFalse(sim.IsRunning, "both teams are dead, so the match is over");
+            Assert.AreEqual(2, sink.Count("death"));
+            Assert.AreEqual(1, sink.Count("match_end"));
+            string end = sink.Lines[sink.Lines.Count - 1];
+            Assert.AreEqual("match_end", JsonRead.Type(end), "both deaths must be logged before the match ends");
+            Assert.AreEqual("mutual_elimination", JsonRead.Field(end, "reason"));
+            return sink;
+        }
+
+        [Test]
+        public void DoubleKill_WithNoRaptorAlive_IsADraw()
+        {
+            var sink = RunDoubleKill(raptorCount: 0);
+            Assert.IsNull(JsonRead.Field(sink.Lines[sink.Lines.Count - 1], "winner"), "nobody is left standing");
+        }
+
+        [Test]
+        public void DoubleKill_WithARaptorAlive_IsWonByTheRaptors()
+        {
+            var sink = RunDoubleKill(raptorCount: 1);
+            Assert.AreEqual("raptors", JsonRead.Field(sink.Lines[sink.Lines.Count - 1], "winner"));
+        }
+
+        [Test]
+        public void SingleSurvivor_WithNoRaptorAlive_StillWins()
+        {
+            var sink = new InMemoryEventSink();
+            var config = new MatchConfig { seed = 1, teamSize = 1, eggCount = 1, raptorCount = 0 };
+            config.rifle.damage = config.agentHealth * 0.5f;
+            var sim = new Simulation(config, ClosePoints(), new StraightPathfinder(), new AlwaysVisibleLineOfSight(), sink, brain: new ShootOnSightBrain());
+            sim.Start();
+            sim.Agents[1].Health = 1f; // red falls to the first shot, blue survives it
+            for (int i = 0; i < 60 && sim.IsRunning; i++) sim.Step();
+
+            string end = sink.Lines[sink.Lines.Count - 1];
+            Assert.AreEqual("team_wipe", JsonRead.Field(end, "reason"));
+            Assert.AreEqual("blue", JsonRead.Field(end, "winner"));
+        }
+
         [Test]
         public void RifleDepletes_ThenFallsBackToInfiniteSidearm()
         {
