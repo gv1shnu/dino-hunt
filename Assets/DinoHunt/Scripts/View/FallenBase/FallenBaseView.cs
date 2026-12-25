@@ -55,8 +55,8 @@ namespace DinoHunt.View
             kit.Finish("Blocks", scenery, surface);
 
             var sea = new MeshKit { Mirror = false };
-            sea.Quad(new Vector3(-400f, FallenBaseMap.SeaLevel, 60f), new Vector3(-400f, FallenBaseMap.SeaLevel, 900f),
-                new Vector3(580f, FallenBaseMap.SeaLevel, 900f), new Vector3(580f, FallenBaseMap.SeaLevel, 60f), new Skin(SurfaceKind.Plain, 0.05f, 0.11f, 0.14f, 0.85f));
+            sea.Quad(new Vector3(-400f, FallenBaseMap.SeaLevel, 66f), new Vector3(-400f, FallenBaseMap.SeaLevel, 900f),
+                new Vector3(580f, FallenBaseMap.SeaLevel, 900f), new Vector3(580f, FallenBaseMap.SeaLevel, 66f), new Skin(SurfaceKind.Plain, 0.05f, 0.11f, 0.14f, 0.85f));
             sea.Finish("Sea", scenery, surface);
 
             BaseLight.Build(scenery);
