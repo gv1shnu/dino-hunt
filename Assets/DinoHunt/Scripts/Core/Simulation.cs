@@ -959,6 +959,15 @@ namespace DinoHunt.Core
                 Vector3 to = target - agent.Position;
                 float dist = to.magnitude;
 
+                // A corner on the way counts as passed once within body spacing of it. Demanding the exact
+                // point froze whole teams: teammates sharing a corner push each other off it forever.
+                bool lastCorner = agent.PathIndex == agent.Path.Count - 1;
+                if (!lastCorner && dist <= Config.agentSeparation)
+                {
+                    agent.PathIndex++;
+                    continue;
+                }
+
                 if (dist <= budget)
                 {
                     agent.Position = target;
