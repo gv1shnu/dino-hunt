@@ -239,18 +239,17 @@ namespace DinoHunt.Arena
             return hides.ToArray();
         }
 
-        /// <summary>Where a hunting raptor can pause: both sides of every wall.</summary>
-        private static Vector3[] StalkPoints(ArenaLayout l)
+        /// <summary>Where a hunting raptor can pause: along both sides of every wall.</summary>
+        private static RaptorHide[] StalkPoints(ArenaLayout l)
         {
-            if (!HasNestCover(l)) return new Vector3[0];
+            if (!HasNestCover(l)) return new RaptorHide[0];
 
             float outer = l.nestCoverDistance + l.nestCoverThickness * 0.5f + HideClearance;
-            var spots = new List<Vector3>(Quarters.Length * 4);
-            foreach (RaptorHide hide in RaptorHides(l)) spots.Add(hide.Position);
+            var spots = new List<RaptorHide>(RaptorHides(l));
             foreach (Vector2 q in Quarters)
             {
-                spots.Add(new Vector3(q.x * outer, 0f, q.y * WallMiddle(l)));
-                spots.Add(new Vector3(q.x * WallMiddle(l), 0f, q.y * outer));
+                spots.Add(new RaptorHide(new Vector3(q.x * outer, 0f, q.y * WallMiddle(l)), new Vector3(0f, 0f, -q.y)));
+                spots.Add(new RaptorHide(new Vector3(q.x * WallMiddle(l), 0f, q.y * outer), new Vector3(-q.x, 0f, 0f)));
             }
             return spots.ToArray();
         }

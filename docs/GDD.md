@@ -439,7 +439,7 @@ The result: the *pattern* is learnable (raptors encircle — this is what makes 
 
 Tuned by `packEncircleRadius`, `packCommitDelay`, and `packCommitJitter`. Setting the radius to 0 disables packing entirely, which is the experimental control.
 
-**Nest cover and stalking [built, awaiting playtest].** Eight low walls ring the nest, mirrored both ways, with open lanes between them. Every raptor waits out of sight behind one of them. On a hunt it moves from cover to cover, choosing spots its prey cannot see and that no packmate has claimed, for 6 ± 3 seconds. Being shot, or getting within `raptorPounceRange`, ends the stalk early. Then it charges at `raptorChargeSpeed` (22; a soldier runs at about 11 and carries at 8). Arcs (above) still apply in an arena built without nest cover.
+**Nest cover and stalking [built, awaiting playtest].** Eight walls, just taller than a raptor, ring the nest, mirrored both ways, with open lanes between them. Every raptor waits out of sight behind one of them. On a hunt it moves from cover to cover, choosing spots its prey cannot see and that no packmate has claimed, for 6 ± 3 seconds. Being shot, or getting within `raptorPounceRange`, ends the stalk early. Then it charges at `raptorChargeSpeed` (22; a soldier runs at about 11 and carries at 8). Arcs (above) still apply in an arena built without nest cover.
 
 Measured over 1,000 simulated 5v5 matches (seeds 20001–21000): raptors cause 35% of deaths and 65% of matches bank at least one egg. Raptor health (§8.2) and claw damage (§7.4) are unchanged.
 

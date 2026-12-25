@@ -603,6 +603,7 @@ namespace DinoHunt.Core
                 else
                 {
                     MoveRaptor(r, PackApproachPoint(r));
+                    LieAlongCover(r);
                 }
                 return;
             }
@@ -700,7 +701,16 @@ namespace DinoHunt.Core
                 r.NextStalkCheck = Clock.Time + Config.stalkCheckInterval;
                 r.StalkIndex = BestStalkPoint(r, prey);
             }
-            return _points.StalkPoints[r.StalkIndex];
+            return _points.StalkPoints[r.StalkIndex].Position;
+        }
+
+        /// <summary>A stalking raptor that has reached its cover lies along it. Facing the prey instead
+        /// would push its head through the wall it is hiding behind.</summary>
+        private void LieAlongCover(Raptor r)
+        {
+            if (r.Committed || r.StalkIndex < 0) return;
+            RaptorHide spot = _points.StalkPoints[r.StalkIndex];
+            if ((r.Position - spot.Position).sqrMagnitude <= 0.25f) r.Facing = spot.Facing;
         }
 
         /// <summary>
@@ -713,7 +723,7 @@ namespace DinoHunt.Core
             float bestScore = float.NegativeInfinity;
             for (int i = 0; i < _points.StalkPoints.Length; i++)
             {
-                Vector3 spot = _points.StalkPoints[i];
+                Vector3 spot = _points.StalkPoints[i].Position;
                 float score = -Vector3.Distance(spot, prey) - Vector3.Distance(spot, r.Position) * 0.5f;
                 if (!_los.CanSee(prey + Vector3.up * EyeHeight, spot + Vector3.up * EyeHeight)) score += 1000f;
                 if (ClaimedByPackmate(r, i)) score -= 2000f;

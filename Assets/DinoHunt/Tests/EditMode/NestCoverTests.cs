@@ -13,8 +13,8 @@ namespace DinoHunt.Tests
     /// <summary>The low walls around the nest, and the raptors that hide, stalk and charge from them.</summary>
     public class NestCoverTests
     {
-        /// <summary>How far the raptor model reaches from its position (nose), at the scale used in the arena scene.</summary>
-        private const float RaptorBodyReach = 4.25f;
+        // The raptor model measured from its position, at the scale used in the arena scene.
+        private const float RaptorNose = 9.6f, RaptorTail = 13.8f, RaptorHalfWidth = 2.4f, RaptorHeight = 11.1f;
         private const float NavClearance = 4f; // Bootstrap.navClearance
 
         private sealed class NeverSee : ILineOfSight
@@ -55,6 +55,14 @@ namespace DinoHunt.Tests
             return min;
         }
 
+        /// <summary>Smallest gap between any block and a raptor's whole body, nose to tail tip.</summary>
+        private static float BodyGap(Vector3 position, Vector3 facing, List<ArenaBox> boxes)
+        {
+            float min = float.PositiveInfinity;
+            for (float d = -RaptorTail; d <= RaptorNose; d += 0.5f) min = Mathf.Min(min, SmallestGap(position + facing * d, boxes));
+            return min - RaptorHalfWidth;
+        }
+
         private static List<ArenaBox> Ring(Arena a) => a.Boxes.FindAll(b => b.Kind == ArenaBoxKind.NestCover);
 
         // ---- the walls ----
@@ -75,7 +83,7 @@ namespace DinoHunt.Tests
                 foreach (var h in a.Points.RaptorHides)
                     Assert.IsTrue(System.Array.Exists(a.Points.RaptorHides, o => o.Position == new Vector3(-h.Position.x, 0f, h.Position.z)), "lairs left/right");
                 foreach (var p in a.Points.StalkPoints)
-                    Assert.IsTrue(System.Array.Exists(a.Points.StalkPoints, o => o == new Vector3(-p.x, 0f, p.z)), "stalk points left/right");
+                    Assert.IsTrue(System.Array.Exists(a.Points.StalkPoints, o => o.Position == new Vector3(-p.Position.x, 0f, p.Position.z)), "stalk points left/right");
             }
         }
 
@@ -87,11 +95,17 @@ namespace DinoHunt.Tests
                 Arena a = Build(seed);
                 Assert.IsNotEmpty(a.Points.RaptorHides);
                 foreach (var h in a.Points.RaptorHides)
-                    Assert.Greater(SmallestGap(h.Position, a.Boxes), RaptorBodyReach, $"lair, seed {seed}");
+                    Assert.Greater(BodyGap(h.Position, h.Facing, a.Boxes), 0f, $"lair, seed {seed}");
                 foreach (var p in a.Points.StalkPoints)
-                    Assert.Greater(SmallestGap(p, a.Boxes), RaptorBodyReach, $"stalk point, seed {seed}");
-                Assert.Greater(SmallestGap(a.Points.Nest, a.Boxes), a.Points.NestRadius + RaptorBodyReach, $"eggs, seed {seed}");
+                    Assert.Greater(BodyGap(p.Position, p.Facing, a.Boxes), 0f, $"stalk point, seed {seed}");
+                Assert.Greater(SmallestGap(a.Points.Nest, a.Boxes), a.Points.NestRadius + NavClearance, $"eggs, seed {seed}");
             }
+        }
+
+        [Test]
+        public void Ring_IsTallEnoughToHideARaptor()
+        {
+            foreach (var b in Ring(Build(1))) Assert.Greater(b.Size.y, RaptorHeight);
         }
 
         [Test]
@@ -118,7 +132,7 @@ namespace DinoHunt.Tests
         {
             var to = new List<Vector3> { a.Points.Nest };
             foreach (var h in a.Points.RaptorHides) to.Add(h.Position);
-            to.AddRange(a.Points.StalkPoints);
+            foreach (var p in a.Points.StalkPoints) to.Add(p.Position);
             return to;
         }
 
@@ -225,14 +239,19 @@ namespace DinoHunt.Tests
             var sim = new Simulation(new MatchConfig { seed = seed }, a.Points, pathfinder, new AnalyticLineOfSight(a.Boxes), new InMemoryEventSink());
             sim.Start();
             bool hunted = false;
+            var before = new Vector3[sim.Raptors.Count];
             for (int i = 0; i < 60 * 240 && sim.IsRunning; i++)
             {
+                for (int k = 0; k < before.Length; k++) before[k] = sim.Raptors[k].Position;
                 sim.Step();
                 foreach (var r in sim.Raptors)
                 {
                     if (!r.IsAlive) continue;
                     hunted |= r.State == RaptorState.Hunting;
                     Assert.Greater(SmallestGap(r.Position, a.Boxes), 0f, $"{name}: {r.LogId} is inside a block at {r.Position}, seed {seed}");
+                    bool lyingInWait = r.State == RaptorState.Idle || (r.Target != null && !r.Committed);
+                    if (lyingInWait && r.Position == before[r.Id])
+                        Assert.Greater(BodyGap(r.Position, r.Facing, a.Boxes), 0f, $"{name}: {r.LogId} pokes through a block at {r.Position}, seed {seed}");
                 }
             }
             return hunted;
@@ -338,7 +357,7 @@ namespace DinoHunt.Tests
 
             Assert.GreaterOrEqual(raptor.StalkIndex, 0, "it should start stalking");
             Vector3 eye = Vector3.up * 2f;
-            Assert.IsFalse(los.CanSee(raptor.Target.Position + eye, a.Points.StalkPoints[raptor.StalkIndex] + eye));
+            Assert.IsFalse(los.CanSee(raptor.Target.Position + eye, a.Points.StalkPoints[raptor.StalkIndex].Position + eye));
         }
 
         [Test]

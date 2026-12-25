@@ -33,7 +33,7 @@ namespace DinoHunt.Sim
         public RaptorHide[] RaptorHides = new RaptorHide[0];
 
         /// <summary>Spots beside the nest cover that a hunting raptor moves between. Empty = it circles its prey in the open.</summary>
-        public Vector3[] StalkPoints = new Vector3[0];
+        public RaptorHide[] StalkPoints = new RaptorHide[0];
 
         /// <summary>Radius of each base's delivery zone. Stand inside your own for the delivery time to bank an egg.</summary>
         public float DeliveryRadius = 12f;
