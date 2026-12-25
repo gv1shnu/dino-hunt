@@ -24,6 +24,7 @@ namespace DinoHunt.Editor
             ("hangar", 47.5f, 21.5f, 66f, 17f, 2.0f),
             ("runway", 22f, 44.5f, 90f, 43f, 1.5f),
             ("crater", 76.5f, 45f, 90f, 45f, 0.2f),
+            ("nest", 84.2f, 42.2f, 90f, 45f, -1.2f),
             ("trench", 41.5f, 59.6f, 50f, 57.3f, 0f),
             ("beach", 24f, 67f, 75f, 73f, 1.5f),
             ("shipwreck", 76.8f, 74f, 100f, 74f, 1.0f),
@@ -45,12 +46,11 @@ namespace DinoHunt.Editor
             arena.Build(1);
 
             var camera = new GameObject("Camera").AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = BaseLight.SkyColor;
-            camera.farClipPlane = 1500f;
+            camera.clearFlags = CameraClearFlags.Skybox;
+            camera.farClipPlane = 3000f;
             camera.nearClipPlane = 0.12f;
             camera.fieldOfView = 68f;
-            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+            BaseLook.SetUp(camera, true);
 
             foreach (var s in Spots)
             {
@@ -60,12 +60,49 @@ namespace DinoHunt.Editor
                 Shoot(camera, Path.Combine(folder, s.name + ".png"));
             }
 
+            // Can you make out a soldier at 40 m, and miss a raptor in the grass?
+            Stand("Character_Soldier", 27.5f, 41.8f, 200f, 1.8f, new Color(0.25f, 0.5f, 1f));
+            Stand("Character_Soldier", 38f, 42.4f, 250f, 1.8f, new Color(1f, 0.3f, 0.28f));
+            Stand("Character_Soldier", 58f, 41.5f, 250f, 1.8f, new Color(0.25f, 0.5f, 1f));
+            Stand("Velociraptor", 33f, 35.4f, 260f, 1.85f, null);
+            camera.transform.position = FallenBaseMap.ToWorld(18f, 42.4f, 1.65f);
+            camera.transform.LookAt(FallenBaseMap.ToWorld(60f, 40f, 1.4f));
+            Shoot(camera, Path.Combine(folder, "distances.png"));
+
             camera.transform.position = FallenBaseMap.ToWorld(90f, -28f, 78f);
             camera.transform.LookAt(FallenBaseMap.ToWorld(90f, 45f, 0f));
             camera.fieldOfView = 58f;
+            float haze = RenderSettings.fogDensity;
+            RenderSettings.fogDensity = haze * 0.3f; // it is a plan, not a view anyone has
             Shoot(camera, Path.Combine(folder, "above.png"));
+            RenderSettings.fogDensity = haze;
             Debug.Log("[DinoHunt] Map pictures saved to " + Path.GetFullPath(folder));
         }
+
+        /// <summary>Put a unit's model on the ground, scaled to a height in metres.</summary>
+        private static void Stand(string model, float x, float y, float yaw, float height, Color? tint)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/DinoHunt/Art/" + model + ".glb");
+            var go = Object.Instantiate(asset, FallenBaseMap.ToWorld(x, y, FallenBaseMap.HeightAt(x, y)), Quaternion.Euler(0f, yaw, 0f));
+            foreach (Transform t in go.GetComponentsInChildren<Transform>())
+                if (System.Array.IndexOf(Weapons, t.name) >= 0) t.gameObject.SetActive(false);
+            var bounds = new Bounds(go.transform.position, Vector3.zero);
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
+            {
+                bounds.Encapsulate(r.bounds);
+                if (!tint.HasValue) continue;
+                for (int i = 0; i < r.sharedMaterials.Length; i++)
+                {
+                    if (!r.sharedMaterials[i].name.Contains("Character_Main")) continue;
+                    var block = new MaterialPropertyBlock();
+                    block.SetColor("baseColorFactor", tint.Value);
+                    r.SetPropertyBlock(block, i);
+                }
+            }
+            go.transform.localScale *= height * FallenBaseMap.UnitsPerMetre / bounds.max.y;
+        }
+
+        private static readonly string[] Weapons = { "Revolver", "Sniper", "Revolver_Small", "Pistol", "SMG", "GrenadeLauncher", "ShortCannon", "Shotgun", "Sniper_2", "RocketLauncher", "Shovel", "Knife_1", "Knife_2" };
 
         private static void Shoot(Camera camera, string path)
         {

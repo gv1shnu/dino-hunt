@@ -112,7 +112,8 @@ namespace DinoHunt.View
             // Use the RESOLVED layout — procedural variation may have changed the arena for this seed,
             // and the waypoints must match the geometry that was actually built.
             _points = ArenaGeometry.MakePoints(arena.ResolvedLayout);
-            _camera.Background = OnBase ? BaseLight.SkyColor : _camera.DefaultBackground;
+            _camera.ShowSky = OnBase;
+            BaseLook.SetUp(_camera.GetComponent<Camera>(), OnBase);
             _camera.Frame(arena.NestCenter, arena.HalfX, arena.HalfZ);
         }
 
@@ -125,7 +126,6 @@ namespace DinoHunt.View
             _arenaRoot.gameObject.SetActive(false); // gone now; Destroy only acts at the end of the frame
             Destroy(_arenaRoot.gameObject);
             NavMesh.RemoveSettings(_navAgentType);
-            RenderSettings.fog = false;
             layout.map = map;
             BuildArena();
         }

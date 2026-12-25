@@ -1,0 +1,114 @@
+// Grass and jungle: solid blades and leaves (no see-through textures), moved by the wind in the
+// vertex shader. Vertex colour alpha says how far a point may swing; uv.x is its own rhythm.
+Shader "DinoHunt/BaseFoliage"
+{
+    Properties
+    {
+        [NoScaleOffset] _NoiseTex ("Noise", 2D) = "gray" {}
+        _FadeStart ("Shrinks away from (units)", Float) = 100000
+        _FadeEnd ("Gone at (units)", Float) = 100001
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "Queue" = "Geometry+10" "RenderPipeline" = "UniversalPipeline" }
+        Cull Off
+
+        HLSLINCLUDE
+        #include "BaseCommon.hlsl"
+        TEXTURE2D(_NoiseTex); SAMPLER(sampler_NoiseTex);
+        CBUFFER_START(UnityPerMaterial)
+            float _FadeStart, _FadeEnd;
+        CBUFFER_END
+
+        struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; float2 uv : TEXCOORD0; };
+
+        // uv.y is the height of the point above its root, so a tuft can sink into the ground when far.
+        float3 Sway(Attributes v)
+        {
+            float3 p = TransformObjectToWorld(v.positionOS.xyz);
+            float swing = v.color.a * v.color.a;
+            float gust = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, p.xz * 0.006 - float2(0.02, 0.05) * _Time.y, 0).r;
+            float beat = sin(_Time.y * 2.3 + v.uv.x * 6.28 + p.x * 0.15) * 0.35 + sin(_Time.y * 5.1 + v.uv.x * 19) * 0.12;
+            float2 push = float2(-0.25, -1) * (gust * 1.5 + beat * (0.4 + gust)); // the wind comes off the sea
+            p.xz += push * swing;
+            p.y -= dot(push, push) * swing * 0.22;
+            float d = distance(p.xz, _WorldSpaceCameraPos.xz);
+            p.y -= v.uv.y * smoothstep(_FadeStart, _FadeEnd, d);
+            return p;
+        }
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 color : COLOR; };
+            V Vert(Attributes v)
+            {
+                V o;
+                o.positionWS = Sway(v);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.color = v.color;
+                return o;
+            }
+            half4 Frag(V i) : SV_Target
+            {
+                half3 n = normalize(i.normalWS);
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+                float3 toEye = normalize(_WorldSpaceCameraPos - i.positionWS);
+                half wrap = saturate(abs(dot(n, sun.direction)) * 0.6 + 0.25);
+                half through = pow(saturate(dot(-toEye, sun.direction)), 4) * 1.4; // lit from behind
+                half3 c = i.color.rgb * (SampleSH(half3(n.x, 0.8, n.z)) + sun.color * sun.shadowAttenuation * (wrap * 0.75 + through) * 0.6);
+                return half4(MixHaze(c, i.positionWS), 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float4 Vert(Attributes v) : SV_POSITION { return TransformWorldToHClip(Sway(v)); }
+            half4 Frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ColorMask R
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            float4 Vert(Attributes v) : SV_POSITION { return TransformWorldToHClip(Sway(v)); }
+            half Frag(float4 p : SV_POSITION) : SV_Target { return p.z; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            struct V { float4 positionCS : SV_POSITION; };
+            V Vert(Attributes v) { V o; o.positionCS = TransformWorldToHClip(Sway(v)); return o; }
+            half4 Frag(V i) : SV_Target { return half4(0, 1, 0, 0); } // up, so blades do not darken each other
+            ENDHLSL
+        }
+    }
+}

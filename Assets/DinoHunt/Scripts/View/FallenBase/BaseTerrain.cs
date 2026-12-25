@@ -81,13 +81,13 @@ namespace DinoHunt.View
             const float E = 0.25f;
             var normal = new Vector3(Height(x - E, y) - Height(x + E, y), 2f * E, Height(x, y - E) - Height(x, y + E)).normalized;
             Color c = ColorAt(kind, x, y);
-            c.a = OpenSky(x, y);
+            c.a = BaseDaylight.At(new Vector3(x, h + 0.1f, y));
 
             part.Positions.Add(FallenBaseMap.ToWorld(x, y, h));
             part.Normals.Add(normal);
             part.Colors.Add(c);
             part.Uvs.Add(new Vector2(x, y));
-            part.Surfaces.Add(new Vector2((int)kind, 0.12f));
+            part.Surfaces.Add(new Vector2((int)kind, kind == SurfaceKind.Concrete ? 0.3f : 0.12f));
             return part.Index[key] = part.Positions.Count - 1;
         }
 
@@ -104,18 +104,18 @@ namespace DinoHunt.View
             return h - seaward * 0.12f;
         }
 
-        private static float OpenSky(float x, float y)
+        /// <summary>Under one of the base's roofs, where the ground is a concrete floor.</summary>
+        public static bool IsFloor(float x, float y)
         {
             var p = new Vector2(x > FallenBaseMap.Middle ? FallenBaseMap.Width - x : x, y);
-            foreach (Rect r in new[] { FallenBaseMap.Barracks1, FallenBaseMap.Barracks2, FallenBaseMap.Hangar, FallenBaseMap.Tower })
-                if (r.Contains(p)) return 0.12f;
-            return 1f;
+            return FallenBaseMap.Barracks1.Contains(p) || FallenBaseMap.Barracks2.Contains(p) || FallenBaseMap.Hangar.Contains(p) || FallenBaseMap.Tower.Contains(p);
         }
 
         private static float Noise(float x, float y, float scale) => Mathf.PerlinNoise(x * scale + 100f, y * scale + 100f);
 
-        private static SurfaceKind KindAt(float x, float y)
+        public static SurfaceKind KindAt(float x, float y)
         {
+            if (IsFloor(x, y)) return SurfaceKind.Concrete;
             float mx = x > FallenBaseMap.Middle ? FallenBaseMap.Width - x : x;
             Rect r = FallenBaseMap.Runway;
             float ragged = (Noise(mx, y, 0.35f) - 0.5f) * 2.2f;
@@ -124,12 +124,13 @@ namespace DinoHunt.View
         }
 
         private static readonly Color Asphalt = new Color(0.115f, 0.12f, 0.125f), Mud = new Color(0.115f, 0.085f, 0.055f), Grass = new Color(0.085f, 0.105f, 0.04f);
-        private static readonly Color Sand = new Color(0.42f, 0.34f, 0.22f), WetSand = new Color(0.17f, 0.135f, 0.09f), Scorched = new Color(0.035f, 0.03f, 0.026f);
+        private static readonly Color Sand = new Color(0.42f, 0.34f, 0.22f), WetSand = new Color(0.17f, 0.135f, 0.09f), Scorched = new Color(0.062f, 0.053f, 0.045f);
 
         private static Color ColorAt(SurfaceKind kind, float x, float y)
         {
             float mx = x > FallenBaseMap.Middle ? FallenBaseMap.Width - x : x;
             float n = Noise(mx, y, 0.12f), fine = Noise(mx, y, 0.6f);
+            if (kind == SurfaceKind.Concrete) return new Color(0.15f, 0.145f, 0.135f) * (0.8f + 0.4f * fine);
             float crater = 1f - Mathf.Clamp01((Vector2.Distance(new Vector2(mx, y), FallenBaseMap.Nest) - 14f - n * 6f) / 7f);
             if (kind == SurfaceKind.Asphalt) return Color.Lerp(Asphalt * (0.8f + 0.4f * n), Scorched, crater * 0.8f);
 

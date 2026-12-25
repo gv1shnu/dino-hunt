@@ -9,9 +9,12 @@ namespace DinoHunt.View
     public static class SurfaceNoise
     {
         private const int Size = 256;
-        private static Texture2D _texture;
+        private static Texture2D _texture, _slopes;
 
         public static Texture2D Texture => _texture != null ? _texture : _texture = Make();
+
+        /// <summary>How the broad blotches (rg) and the grain (ba) rise along x and y, for lighting.</summary>
+        public static Texture2D Slopes { get { if (_slopes == null) _texture = Make(); return _slopes; } }
 
         private static Texture2D Make()
         {
@@ -28,9 +31,23 @@ namespace DinoHunt.View
                     pixels[y * Size + x] = new Color(Contrast(broad), grain, crack, Contrast(streak));
                 }
 
+            var slopes = new Color32[Size * Size];
+            for (int y = 0; y < Size; y++)
+                for (int x = 0; x < Size; x++)
+                {
+                    Color32 l = pixels[y * Size + (x + Size - 1) % Size], r = pixels[y * Size + (x + 1) % Size];
+                    Color32 d = pixels[(y + Size - 1) % Size * Size + x], u = pixels[(y + 1) % Size * Size + x];
+                    slopes[y * Size + x] = new Color(0.5f + (r.r - l.r) / 90f, 0.5f + (u.r - d.r) / 90f, 0.5f + (r.g - l.g) / 700f, 0.5f + (u.g - d.g) / 700f);
+                }
+            _slopes = Upload("SurfaceSlopes", slopes);
+            return Upload("SurfaceNoise", pixels);
+        }
+
+        private static Texture2D Upload(string name, Color32[] pixels)
+        {
             var t = new Texture2D(Size, Size, TextureFormat.RGBA32, true, true)
             {
-                name = "SurfaceNoise", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4
+                name = name, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4
             };
             t.SetPixels32(pixels);
             t.Apply(true, true);
