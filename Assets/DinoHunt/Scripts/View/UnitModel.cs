@@ -21,11 +21,8 @@ namespace DinoHunt.View
         [Tooltip("Extra yaw (degrees) for models whose forward isn't +Z.")]
         public float yawOffset;
 
-        [Tooltip("Material for the whole model. Empty = the ones it came with.")]
-        public Material material;
-
-        [Tooltip("Material for the parts whose name ends in Details. Empty = the same as the rest.")]
-        public Material detailMaterial;
+        [Tooltip("How far above its soles the model's origin lies, before scaling.")]
+        public float lift;
 
         [Tooltip("Looping idle clip.")]
         public AnimationClip idle;
@@ -44,6 +41,12 @@ namespace DinoHunt.View
 
         [Tooltip("One-shot fall; the last pose is held. Optional: without it the dead vanish at once.")]
         public AnimationClip death;
+
+        [Tooltip("Seconds into the action clip to start from, so its moment of contact falls close to the strike.")]
+        public float actionFrom;
+
+        [Tooltip("The part of the lunge clip to play, in seconds. To 0 = until its end.")]
+        public float lungeFrom, lungeTo;
 
         [Tooltip("World speed (units/s) at which the stalk clip plays at 1x.")]
         public float stalkClipSpeed = 3f;
@@ -79,6 +82,7 @@ namespace DinoHunt.View
         private readonly AnimationClipPlayable[] _once = new AnimationClipPlayable[3]; // action, lunge, death
         private int _playing = -1;
         private float _playingTime, _playingWeight;
+        private bool _biteNext;
         private float _moveWeight, _stride;
         private Vector3 _lastPos;
         private float _speed;
@@ -87,7 +91,7 @@ namespace DinoHunt.View
         {
             var go = Instantiate(slot.prefab, parent, false);
             go.name = "Model";
-            go.transform.localPosition = Vector3.zero;
+            go.transform.localPosition = Vector3.up * (slot.lift * slot.scale);
             go.transform.localRotation = Quaternion.Euler(0f, slot.yawOffset, 0f);
             go.transform.localScale = Vector3.one * slot.scale;
 
@@ -100,14 +104,13 @@ namespace DinoHunt.View
                 foreach (var t in go.GetComponentsInChildren<Transform>(true))
                     if (Array.IndexOf(slot.hideNodes, t.name) >= 0) t.gameObject.SetActive(false);
 
-            if (slot.material != null)
-                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-                {
-                    var all = new Material[r.sharedMaterials.Length];
-                    bool detail = slot.detailMaterial != null && r.name.EndsWith("Details");
-                    Array.Fill(all, detail ? slot.detailMaterial : slot.material);
-                    r.sharedMaterials = all;
-                }
+            // A leap or a fall carries the body out of the box it was measured in, and it would vanish at the screen's edge.
+            foreach (var skin in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Bounds box = skin.localBounds;
+                box.Expand(box.size.magnitude * 0.5f);
+                skin.localBounds = box;
+            }
 
             if (tint.HasValue) ApplyTint(go, tint.Value, slot.tintMaterialFilter);
 
@@ -191,8 +194,12 @@ namespace DinoHunt.View
             return p;
         }
 
-        /// <summary>Play the one-shot action clip (bite/shoot) over the locomotion blend.</summary>
-        public void TriggerAction() => PlayOnce(0);
+        /// <summary>Play the one-shot action clip (bite/shoot) over the locomotion blend. In the middle of a leap it waits for the landing.</summary>
+        public void TriggerAction()
+        {
+            if (_playing == 1) _biteNext = true;
+            else PlayOnce(0);
+        }
 
         /// <summary>Leap at the prey. Nothing happens for a model without that clip.</summary>
         public void TriggerLunge() => PlayOnce(1);
@@ -211,8 +218,11 @@ namespace DinoHunt.View
             if (_playing >= 0) _mixer.SetInputWeight(3 + _playing, 0f);
             _playing = clip;
             _playingTime = 0f;
-            _once[clip].SetTime(0);
+            _biteNext = false;
+            _once[clip].SetTime(From(clip));
         }
+
+        private float From(int clip) => clip == 0 ? _slot.actionFrom : clip == 1 ? _slot.lungeFrom : 0f;
 
         private void LateUpdate()
         {
@@ -247,7 +257,7 @@ namespace DinoHunt.View
             if (_playing >= 0)
             {
                 _playingTime += dt;
-                float length = _once[_playing].GetAnimationClip().length;
+                float length = (_playing == 1 && _slot.lungeTo > 0f ? _slot.lungeTo : _once[_playing].GetAnimationClip().length) - From(_playing);
                 // Ease in/out over a short window so a one-shot doesn't pop. The dead hold their last pose.
                 float left = _playing == 2 ? Ease : length - _playingTime;
                 _playingWeight = Mathf.Clamp01(Mathf.Min(_playingTime, left) / Ease);
@@ -257,7 +267,8 @@ namespace DinoHunt.View
                     _once[2].SetSpeed(0);
                 }
                 _mixer.SetInputWeight(3 + _playing, _playingWeight);
-                if (left <= 0f) _playing = -1;
+                if (_biteNext && left <= Ease) PlayOnce(0);
+                else if (left <= 0f) _playing = -1;
             }
 
             float loco = 1f - (_playing >= 0 ? _playingWeight : 0f);

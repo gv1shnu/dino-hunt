@@ -10,23 +10,17 @@ namespace DinoHunt.Editor
     /// One-click wiring of the models into the Arena scene's Bootstrap: picks the clips by name and
     /// auto-scales each model so it occupies roughly the same footprint as the greybox capsule it
     /// replaces. Re-runnable after re-importing art.
-    /// Our own raptor goes in as <see cref="OwnRaptorPath"/> with its two textures beside it; once that file has
-    /// every clip it takes the place of the borrowed Quaternius one (CC0, via poly.pizza).
+    /// The raptor is our own; <see cref="RaptorImport"/> sets up its file.
     /// </summary>
     public static class ArtSetup
     {
         private const string ScenePath = "Assets/DinoHunt/Scenes/Arena.unity";
         private const string SoldierPath = "Assets/DinoHunt/Art/Character_Soldier.glb";
-        private const string RaptorPath = "Assets/DinoHunt/Art/Velociraptor.glb";
-
-        public const string OwnRaptorPath = "Assets/DinoHunt/Art/Raptor/Raptor.fbx";
-        private const string OwnRaptorTexture = "Assets/DinoHunt/Art/Raptor/raptor_color.png";
-        private const string OwnRaptorNormals = "Assets/DinoHunt/Art/Raptor/raptor_normal.png";
-        private static readonly string[] OwnRaptorClips = { "Idle", "Stalk", "Run", "Bite", "Lunge", "Death" };
+        public const string RaptorPath = "Assets/DinoHunt/Art/Raptor/Raptor.fbx";
 
         // Ground the feet cover at normal playback, in metres a second on a raptor 5 m long: 0.30 of its length in
         // the 40 frames of a stalking stride, 0.925 in the 16 of a running one. UnitModel mixes them for paces between.
-        private const float RaptorLengthMetres = 5f, OwnStalkSpeed = 0.30f * 5f * 30f / 40f, OwnRunSpeed = 0.925f * 5f * 30f / 16f;
+        private const float RaptorLengthMetres = 5f, StalkSpeed = 0.30f * 5f * 30f / 40f, RunSpeed = 0.925f * 5f * 30f / 16f;
 
         [MenuItem("DinoHunt/Setup Art Models")]
         public static void Run()
@@ -51,24 +45,20 @@ namespace DinoHunt.Editor
             // Raptors are long rather than tall: match their nose-to-tail length to ~2.2x the capsule scale.
             float length = raptorScale * 2.2f;
             SerializedProperty raptor = so.FindProperty("raptorModel");
-            if (OwnRaptorReady())
-            {
-                float perMetre = length / RaptorLengthMetres;
-                Fill(raptor, OwnRaptorPath, idle: "Idle", move: "Run", action: "Bite",
-                     targetHeight: 0f, targetLength: length, moveClipSpeed: OwnRunSpeed * perMetre, tintFilter: "");
-                FillExtras(raptor, OwnRaptorPath, "Stalk", OwnStalkSpeed * perMetre, "Lunge", "Death");
-                raptor.FindPropertyRelative("material").objectReferenceValue = MakeRaptorMaterial("Raptor", 0.35f);
-                raptor.FindPropertyRelative("detailMaterial").objectReferenceValue = MakeRaptorMaterial("RaptorDetails", 0.75f); // claws, teeth, mouth
-            }
-            else
-            {
-                Fill(raptor, RaptorPath,
-                     idle: "Velociraptor_Idle", move: "Velociraptor_Run", action: "Velociraptor_Attack",
-                     targetHeight: 0f, targetLength: length, moveClipSpeed: 30f, tintFilter: "");
-                FillExtras(raptor, RaptorPath, "Velociraptor_Walk", 14f, null, "Velociraptor_Death");
-                raptor.FindPropertyRelative("material").objectReferenceValue = null;
-                raptor.FindPropertyRelative("detailMaterial").objectReferenceValue = null;
-            }
+            float perMetre = length / RaptorLengthMetres;
+            RaptorImport.MakeMaterials();
+            Fill(raptor, RaptorPath, idle: "Idle", move: "Run", action: "Bite",
+                 targetHeight: 0f, targetLength: length, moveClipSpeed: RunSpeed * perMetre, tintFilter: "");
+            var clips = AssetDatabase.LoadAllAssetsAtPath(RaptorPath).OfType<AnimationClip>().ToArray();
+            raptor.FindPropertyRelative("stalk").objectReferenceValue = FindClip(clips, "Stalk");
+            raptor.FindPropertyRelative("stalkClipSpeed").floatValue = StalkSpeed * perMetre;
+            raptor.FindPropertyRelative("lunge").objectReferenceValue = FindClip(clips, "Lunge");
+            raptor.FindPropertyRelative("death").objectReferenceValue = FindClip(clips, "Death");
+            raptor.FindPropertyRelative("yawOffset").floatValue = 180f;    // the file looks down -Z
+            raptor.FindPropertyRelative("lift").floatValue = 0.326f;       // its origin is in the belly, this far above the soles
+            raptor.FindPropertyRelative("actionFrom").floatValue = 0.2f;   // jaws shut 0.17 s after the strike lands
+            raptor.FindPropertyRelative("lungeFrom").floatValue = 0.6f;    // just before take-off: the run-up is the charge itself
+            raptor.FindPropertyRelative("lungeTo").floatValue = 1.3f;      // just after landing
 
             // The soldier FBX bundles every weapon in the kit on its hand bone; keep only the AK.
             SetStrings(so.FindProperty("soldierModel").FindPropertyRelative("hideNodes"),
@@ -79,45 +69,6 @@ namespace DinoHunt.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Debug.Log("[DinoHunt] Art models wired into Bootstrap.");
-        }
-
-        /// <summary>True once our raptor is there with all its clips. Says what is missing otherwise.</summary>
-        private static bool OwnRaptorReady()
-        {
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(OwnRaptorPath) == null) return false;
-            var clips = AssetDatabase.LoadAllAssetsAtPath(OwnRaptorPath).OfType<AnimationClip>().ToArray();
-            string[] missing = OwnRaptorClips.Where(n => FindClip(clips, n) == null).ToArray();
-            if (missing.Length == 0) return true;
-            Debug.LogError($"[DinoHunt] {OwnRaptorPath} lacks {string.Join(", ", missing)}; keeping the old raptor.");
-            return false;
-        }
-
-        private static void FillExtras(SerializedProperty slot, string path, string stalk, float stalkSpeed, string lunge, string death)
-        {
-            var clips = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().ToArray();
-            slot.FindPropertyRelative("stalk").objectReferenceValue = FindClip(clips, stalk);
-            slot.FindPropertyRelative("stalkClipSpeed").floatValue = stalkSpeed;
-            slot.FindPropertyRelative("lunge").objectReferenceValue = lunge == null ? null : FindClip(clips, lunge);
-            slot.FindPropertyRelative("death").objectReferenceValue = FindClip(clips, death);
-        }
-
-        private static Material MakeRaptorMaterial(string name, float smoothness)
-        {
-            string path = $"Assets/DinoHunt/Art/Raptor/{name}.mat";
-            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m == null)
-            {
-                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                AssetDatabase.CreateAsset(m, path);
-            }
-            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(OwnRaptorTexture));
-            m.SetFloat("_Smoothness", smoothness);
-            var normals = AssetDatabase.LoadAssetAtPath<Texture2D>(OwnRaptorNormals);
-            m.SetTexture("_BumpMap", normals);
-            if (normals != null) m.EnableKeyword("_NORMALMAP"); else m.DisableKeyword("_NORMALMAP");
-            EditorUtility.SetDirty(m);
-            AssetDatabase.SaveAssets();
-            return m;
         }
 
         private static void Fill(SerializedProperty slot, string path, string idle, string move, string action,
@@ -154,6 +105,8 @@ namespace DinoHunt.Editor
         private static AnimationClip FindClip(AnimationClip[] clips, string name)
         {
             // glTF clip names carry the armature prefix, e.g. "CharacterArmature|Idle".
+            // Unity keeps hidden preview copies beside them, which no build contains.
+            clips = clips.Where(c => !c.name.StartsWith("__preview__")).ToArray();
             var clip = clips.FirstOrDefault(c => c.name == name || c.name.EndsWith("|" + name));
             if (clip == null) Debug.LogWarning($"[DinoHunt] Clip '{name}' not found. Available: {string.Join(", ", clips.Select(c => c.name))}");
             return clip;
@@ -184,19 +137,55 @@ namespace DinoHunt.Editor
     {
         private const string Folder = "Assets/DinoHunt/Art/Raptor/";
 
+        // The leap carries the hips this far forward between these two moments. The simulation moves the
+        // raptor, so the clip must not do it as well. Lengths of the model, seconds.
+        private const float LungeTravel = 1.38f, TakeOff = 20f / 30f, Landing = 35f / 30f;
+
+        /// <summary>One material for each name in the file. Only the skin has textures; the rest has no texture coordinates.</summary>
+        public static void MakeMaterials()
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(ArtSetup.RaptorPath);
+            Remap(importer, "RaptorSkin", Color.white, 0.35f, true);
+            Remap(importer, "Mouth", new Color(0.44f, 0.14f, 0.13f), 0.75f, false);
+            Remap(importer, "Teeth", new Color(0.87f, 0.81f, 0.68f), 0.7f, false);
+            Remap(importer, "Claw", new Color(0.14f, 0.13f, 0.13f), 0.7f, false);
+            AssetDatabase.SaveAssets();
+            importer.SaveAndReimport();
+        }
+
+        private static void Remap(ModelImporter importer, string name, Color color, float smoothness, bool textured)
+        {
+            string path = $"{Folder}{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetColor("_BaseColor", color);
+            m.SetFloat("_Smoothness", smoothness);
+            if (textured)
+            {
+                m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "raptor_color.png"));
+                m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "raptor_normal.png"));
+                m.EnableKeyword("_NORMALMAP");
+            }
+            EditorUtility.SetDirty(m);
+            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), name), m);
+        }
+
         private void OnPreprocessModel()
         {
-            if (assetPath != ArtSetup.OwnRaptorPath) return;
+            if (assetPath != ArtSetup.RaptorPath) return;
             var importer = (ModelImporter)assetImporter;
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            importer.materialImportMode = ModelImporterMaterialImportMode.None;
             importer.importCameras = importer.importLights = false;
         }
 
         private void OnPreprocessAnimation()
         {
-            if (assetPath != ArtSetup.OwnRaptorPath) return;
+            if (assetPath != ArtSetup.RaptorPath) return;
             var importer = (ModelImporter)assetImporter;
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
             foreach (ModelImporterClipAnimation clip in clips)
@@ -205,6 +194,26 @@ namespace DinoHunt.Editor
                 clip.loopTime = clip.name == "Idle" || clip.name == "Stalk" || clip.name == "Run";
             }
             importer.clipAnimations = clips;
+        }
+
+        /// <summary>Take the forward travel out of the leap and leave the rest of the hips' movement as it is.</summary>
+        private void OnPostprocessAnimation(GameObject root, AnimationClip clip)
+        {
+            if (assetPath != ArtSetup.RaptorPath || clip.name != "Lunge") return;
+            foreach (EditorCurveBinding b in AnimationUtility.GetCurveBindings(clip))
+            {
+                if (!b.path.EndsWith("/hips") || !b.propertyName.StartsWith("m_LocalPosition")) continue;
+                AnimationCurve was = AnimationUtility.GetEditorCurve(clip, b);
+                float travel = was.Evaluate(clip.length) - was.Evaluate(0f);
+                if (Mathf.Abs(travel) < LungeTravel * 0.5f) continue; // sideways or up
+                var still = new AnimationCurve();
+                for (int frame = 0; frame <= Mathf.RoundToInt(clip.length * 30f); frame++)
+                {
+                    float t = frame / 30f;
+                    still.AddKey(t, was.Evaluate(t) - Mathf.Sign(travel) * LungeTravel * Mathf.InverseLerp(TakeOff, Landing, t));
+                }
+                AnimationUtility.SetEditorCurve(clip, b, still);
+            }
         }
 
         private void OnPreprocessTexture()

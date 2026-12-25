@@ -78,7 +78,7 @@ namespace DinoHunt.View
         private readonly List<float> _lastAgentCooldown = new List<float>();
         private readonly List<float> _lastRaptorCooldown = new List<float>();
         private readonly List<bool> _raptorLeapt = new List<bool>();
-        private const float LeapDistance = 9f, BodyStays = 8f; // units, seconds
+        private const float LeapDistance = 15f, BodyStays = 8f; // units: a leap at full charge comes down with the prey in reach; seconds
         private static readonly Quaternion ReloadTilt = Quaternion.Euler(-78f, 0f, 0f); // gun raised while reloading
         private JsonlFileSink _logSink;
         private JsonlFileSink _snapshotSink;

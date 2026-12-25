@@ -302,13 +302,16 @@ MonoBehaviour:
     prefab: {fileID: 2242888416370347441, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
     scale: 6.697554
     yawOffset: 0
-    material: {fileID: 0}
+    lift: 0
     idle: {fileID: -6736537688726264772, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
     move: {fileID: 9081044715818366475, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
     action: {fileID: -7681753392555605996, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
     stalk: {fileID: 0}
     lunge: {fileID: 0}
     death: {fileID: 0}
+    actionFrom: 0
+    lungeFrom: 0
+    lungeTo: 0
     stalkClipSpeed: 3
     moveClipSpeed: 20
     tintMaterialFilter: Character_Main
@@ -327,18 +330,21 @@ MonoBehaviour:
     - Knife_1
     - Knife_2
   raptorModel:
-    prefab: {fileID: 2242888416370347441, guid: 51247e8522cdc450da04667ac369b66e, type: 3}
-    scale: 1.8374275
-    yawOffset: 0
-    material: {fileID: 0}
-    idle: {fileID: 5009914775517631136, guid: 51247e8522cdc450da04667ac369b66e, type: 3}
-    move: {fileID: -63480417914257500, guid: 51247e8522cdc450da04667ac369b66e, type: 3}
-    action: {fileID: -1363431607778942750, guid: 51247e8522cdc450da04667ac369b66e, type: 3}
-    stalk: {fileID: 194867214555132231, guid: 51247e8522cdc450da04667ac369b66e, type: 3}
-    lunge: {fileID: 0}
-    death: {fileID: -6500156904258921075, guid: 51247e8522cdc450da04667ac369b66e, type: 3}
-    stalkClipSpeed: 14
-    moveClipSpeed: 30
+    prefab: {fileID: 919132149155446097, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
+    scale: 22.843798
+    yawOffset: 180
+    lift: 0.326
+    idle: {fileID: 6878110222487538242, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
+    move: {fileID: -3123440188449852770, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
+    action: {fileID: -4447229485686126010, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
+    stalk: {fileID: 3520796673164473660, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
+    lunge: {fileID: 1157859757971152758, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
+    death: {fileID: -6122348070669847900, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
+    actionFrom: 0.2
+    lungeFrom: 0.6
+    lungeTo: 1.3
+    stalkClipSpeed: 5.3459997
+    moveClipSpeed: 41.208748
     tintMaterialFilter: 
     hideNodes: []
   blueTeamTint: {r: 0.25, g: 0.5, b: 1, a: 1}

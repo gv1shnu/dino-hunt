@@ -65,8 +65,8 @@ namespace DinoHunt.Editor
             Stand("Character_Soldier", 27.5f, 41.8f, 200f, 1.8f, new Color(0.25f, 0.5f, 1f));
             Stand("Character_Soldier", 38f, 42.4f, 250f, 1.8f, new Color(1f, 0.3f, 0.28f));
             Stand("Character_Soldier", 58f, 41.5f, 250f, 1.8f, new Color(0.25f, 0.5f, 1f));
-            Stand("Velociraptor", 33f, 35.4f, 260f, 1.85f, null);
-            Stand("Velociraptor", 60f, 14f, 200f, 1.85f, null);
+            Stand("Raptor/Raptor", 33f, 35.4f, 80f, 1.85f, null);
+            Stand("Raptor/Raptor", 60f, 14f, 20f, 1.85f, null);
             camera.transform.position = FallenBaseMap.ToWorld(18f, 42.4f, 1.65f);
             camera.transform.LookAt(FallenBaseMap.ToWorld(60f, 40f, 1.4f));
             Shoot(camera, Path.Combine(folder, "distances.png"));
@@ -87,10 +87,16 @@ namespace DinoHunt.Editor
         /// <summary>Put a unit's model on the ground, scaled to a height in metres.</summary>
         private static void Stand(string model, float x, float y, float yaw, float height, Color? tint)
         {
-            var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/DinoHunt/Art/" + model + ".glb");
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/DinoHunt/Art/" + model + (model.StartsWith("Raptor") ? ".fbx" : ".glb"));
             var go = Object.Instantiate(asset, FallenBaseMap.ToWorld(x, y, FallenBaseMap.HeightAt(x, y)), Quaternion.Euler(0f, yaw, 0f));
             foreach (Transform t in go.GetComponentsInChildren<Transform>())
                 if (System.Array.IndexOf(Weapons, t.name) >= 0) t.gameObject.SetActive(false);
+            if (model.StartsWith("Raptor")) // 5 m long; its origin is in its belly
+            {
+                go.transform.localScale *= 5f * FallenBaseMap.UnitsPerMetre / 1.04f;
+                go.transform.position += Vector3.up * (0.326f * go.transform.localScale.y);
+                return;
+            }
             var bounds = new Bounds(go.transform.position, Vector3.zero);
             foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
             {
