@@ -178,7 +178,7 @@ Shader "DinoHunt/BaseSurface"
                 d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 d.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 // Roofed rooms get far less sky light. There is no baked lighting to say so.
-                d.bakedGI = SampleSH(n) * lerp(0.05, 1.0, i.color.a);
+                d.bakedGI = SampleSH(n) * lerp(0.3, 1.0, i.color.a);
                 d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                 d.shadowMask = 1;
 
@@ -186,7 +186,7 @@ Shader "DinoHunt/BaseSurface"
                 s.albedo = saturate(albedo);
                 s.metallic = metallic;
                 s.smoothness = smoothness;
-                s.occlusion = lerp(0.35, 1, i.color.a);
+                s.occlusion = lerp(0.55, 1, i.color.a);
                 s.alpha = 1;
                 if (kind == 9) { s.emission = i.color.rgb * 6; }
 
