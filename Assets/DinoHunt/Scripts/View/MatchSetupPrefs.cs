@@ -1,3 +1,4 @@
+using DinoHunt.Arena;
 using DinoHunt.Core;
 using UnityEngine;
 
@@ -12,6 +13,17 @@ namespace DinoHunt.View
         public const string SoldiersKey = "DinoHunt.Setup.SoldiersPerTeam";
         public const string EggsKey = "DinoHunt.Setup.Eggs";
         public const string RaptorsKey = "DinoHunt.Setup.Raptors";
+
+        public const string MapKey = "DinoHunt.Setup.Map";
+
+        public static ArenaMap LoadMap() =>
+            PlayerPrefs.GetInt(MapKey, (int)ArenaMap.Random) == (int)ArenaMap.FallenBase ? ArenaMap.FallenBase : ArenaMap.Random;
+
+        public static void SaveMap(ArenaMap map)
+        {
+            PlayerPrefs.SetInt(MapKey, (int)map);
+            PlayerPrefs.Save();
+        }
 
         public static MatchSetup Load()
         {

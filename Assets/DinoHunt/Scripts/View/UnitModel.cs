@@ -53,6 +53,7 @@ namespace DinoHunt.View
         private static readonly int GltfBaseColor = Shader.PropertyToID("baseColorFactor");
 
         private UnitModelSlot _slot;
+        private float _clipSpeed;
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
         private AnimationClipPlayable _idle, _move, _action;
@@ -61,7 +62,7 @@ namespace DinoHunt.View
         private Vector3 _lastPos;
         private float _speed;
 
-        public static UnitModel Spawn(UnitModelSlot slot, Transform parent, Color? tint)
+        public static UnitModel Spawn(UnitModelSlot slot, Transform parent, Color? tint, float size = 1f)
         {
             var go = Instantiate(slot.prefab, parent, false);
             go.name = "Model";
@@ -81,6 +82,7 @@ namespace DinoHunt.View
             if (tint.HasValue) ApplyTint(go, tint.Value, slot.tintMaterialFilter);
 
             var model = go.AddComponent<UnitModel>();
+            model._clipSpeed = slot.moveClipSpeed * size; // smaller legs cover less ground per stride
             model.Init(slot);
             return model;
         }
@@ -170,11 +172,11 @@ namespace DinoHunt.View
             }
             _lastPos = transform.position;
 
-            float targetMove = _move.IsValid() ? Mathf.Clamp01(_speed / (_slot.moveClipSpeed * 0.3f)) : 0f;
+            float targetMove = _move.IsValid() ? Mathf.Clamp01(_speed / (_clipSpeed * 0.3f)) : 0f;
             if (!_idle.IsValid()) targetMove = 1f;
             _moveWeight = Mathf.MoveTowards(_moveWeight, targetMove, dt * BlendRate * 0.5f);
             if (_move.IsValid())
-                _move.SetSpeed(Mathf.Clamp(_speed / Mathf.Max(0.01f, _slot.moveClipSpeed), 0.5f, 2f));
+                _move.SetSpeed(Mathf.Clamp(_speed / Mathf.Max(0.01f, _clipSpeed), 0.5f, 2f));
 
             float actionWeight = 0f;
             if (_actionTimeLeft > 0f)

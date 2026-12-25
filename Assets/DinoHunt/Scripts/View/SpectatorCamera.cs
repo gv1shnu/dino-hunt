@@ -25,6 +25,10 @@ namespace DinoHunt.View
         [Tooltip("Fixed distance from the framed center to the camera, in world units. ~110 frames the nest (radius 16), the raptors around it and arriving soldiers.")]
         [SerializeField] private float distance = 110f;
 
+        /// <summary>What shows behind the arena. A map with its own sky sets this.</summary>
+        [System.NonSerialized] public Color Background;
+        public Color DefaultBackground => new Color(0.07f, 0.08f, 0.11f);
+
         private Camera _camera;
         private Vector3 _center;
         private float _farExtent;
@@ -53,7 +57,7 @@ namespace DinoHunt.View
             _camera.orthographic = false;
             _camera.fieldOfView = fieldOfView;
             _camera.clearFlags = CameraClearFlags.SolidColor;
-            _camera.backgroundColor = new Color(0.07f, 0.08f, 0.11f);
+            _camera.backgroundColor = Background;
 
             float pitch = pitchDegrees * Mathf.Deg2Rad;
             // Look direction: down by 'pitch' from horizontal, aimed toward +Z so the camera sits

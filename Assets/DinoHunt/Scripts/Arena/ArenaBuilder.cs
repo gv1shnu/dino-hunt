@@ -43,6 +43,12 @@ namespace DinoHunt.Arena
             var root = new GameObject("Arena");
             _root = root.transform;
 
+            if (_layout.map == ArenaMap.FallenBase)
+            {
+                FallenBaseView.Build(_root, ArenaGeometry.Build(_layout, seed, 1));
+                return;
+            }
+
             BuildGround();
             BuildNest();
             BuildBase("BlueBase", BlueBaseCenter, GreyboxMaterials.BlueBase);

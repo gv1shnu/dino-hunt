@@ -1,4 +1,5 @@
 using System;
+using DinoHunt.Arena;
 using DinoHunt.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -7,7 +8,7 @@ using UnityEngine.UI;
 namespace DinoHunt.View
 {
     /// <summary>
-    /// Shown before a match: soldiers per team, eggs, raptors, and a Start button. It only edits a
+    /// Shown before a match: the map, soldiers per team, eggs, raptors, and a Start button. It only edits a
     /// MatchSetup and hands it back — limits live in MatchSetup and the simulation never sees this.
     /// </summary>
     public sealed class MatchSetupScreen : MonoBehaviour
@@ -18,13 +19,21 @@ namespace DinoHunt.View
 
         private MatchSetup _setup;
         private Action<MatchSetup> _onStart;
+        private Action<MatchSetup> _onWalk;
+        private Action<ArenaMap> _onMap;
+        private ArenaMap _map;
+        private Text _mapName;
         private Stepper _soldiers, _eggs, _raptors;
 
-        public static MatchSetupScreen Show(MatchSetup initial, Action<MatchSetup> onStart)
+        public static MatchSetupScreen Show(MatchSetup initial, ArenaMap map, Action<MatchSetup> onStart,
+                                            Action<ArenaMap> onMap, Action<MatchSetup> onWalk)
         {
             var screen = MenuUi.CreateCanvas("MatchSetupScreen").gameObject.AddComponent<MatchSetupScreen>();
             screen._setup = initial;
+            screen._map = map;
             screen._onStart = onStart;
+            screen._onMap = onMap;
+            screen._onWalk = onWalk;
             screen.BuildUi();
             screen.Refresh();
             return screen;
@@ -32,11 +41,15 @@ namespace DinoHunt.View
 
         private void BuildUi()
         {
-            RectTransform panel = MenuUi.Box(transform, "Panel", MenuUi.Middle, Vector2.zero, new Vector2(520f, 420f), PanelColor);
+            RectTransform panel = MenuUi.Box(transform, "Panel", MenuUi.Middle, Vector2.zero, new Vector2(520f, 540f), PanelColor);
 
-            MenuUi.Label(panel, "Title", new Vector2(0f, 165f), new Vector2(480f, 40f), "MATCH SETUP", 30, Color.white, style: FontStyle.Bold);
-            MenuUi.Label(panel, "Subtitle", new Vector2(0f, 132f), new Vector2(480f, 24f),
+            MenuUi.Label(panel, "Title", new Vector2(0f, 230f), new Vector2(480f, 40f), "MATCH SETUP", 30, Color.white, style: FontStyle.Bold);
+            MenuUi.Label(panel, "Subtitle", new Vector2(0f, 197f), new Vector2(480f, 24f),
                 "Blue and Red soldiers raid one raptor family's nest", 15, Muted);
+
+            MenuUi.Label(panel, "Map", new Vector2(-120f, 143f), new Vector2(220f, 26f), "Map", 20, Color.white, TextAnchor.MiddleLeft);
+            _mapName = MenuUi.Button(panel, "MapButton", MenuUi.Middle, new Vector2(133f, 143f), new Vector2(172f, 46f), "", 18, NextMap)
+                .GetComponentInChildren<Text>();
 
             _soldiers = AddStepper(panel, 78f, "Soldiers per team", MatchSetup.MinSoldiersPerTeam, MatchSetup.MaxSoldiersPerTeam,
                 step => new MatchSetup(_setup.SoldiersPerTeam + step, _setup.Eggs, _setup.Raptors));
@@ -45,8 +58,9 @@ namespace DinoHunt.View
             _raptors = AddStepper(panel, -42f, "Raptors", MatchSetup.MinRaptors, MatchSetup.MaxRaptors,
                 step => new MatchSetup(_setup.SoldiersPerTeam, _setup.Eggs, _setup.Raptors + step));
 
-            Button start = MenuUi.Button(panel, "StartButton", MenuUi.Middle, new Vector2(0f, -145f), new Vector2(260f, 56f),
+            Button start = MenuUi.Button(panel, "StartButton", MenuUi.Middle, new Vector2(0f, -140f), new Vector2(260f, 56f),
                 "START MATCH", 22, StartMatch, StartColor);
+            MenuUi.Button(panel, "WalkButton", MenuUi.Middle, new Vector2(0f, -210f), new Vector2(260f, 42f), "WALK THE MAP", 16, WalkMap);
             EventSystem.current.SetSelectedGameObject(start.gameObject); // Enter starts straight away
         }
 
@@ -70,9 +84,23 @@ namespace DinoHunt.View
 
         private void Refresh()
         {
+            _mapName.text = _map == ArenaMap.FallenBase ? "Fallen base" : "Random arena";
             _soldiers.Show(_setup.SoldiersPerTeam);
             _eggs.Show(_setup.Eggs);
             _raptors.Show(_setup.Raptors);
+        }
+
+        private void NextMap()
+        {
+            _map = _map == ArenaMap.Random ? ArenaMap.FallenBase : ArenaMap.Random;
+            Refresh();
+            _onMap(_map);
+        }
+
+        private void WalkMap()
+        {
+            Destroy(gameObject);
+            _onWalk(_setup);
         }
 
         private void StartMatch()
