@@ -213,7 +213,11 @@ namespace DinoHunt.Tests
             var dropped = new Egg(0, new Vector3(200f, 0f, 90f)) { State = EggState.Dropped };
             WorldView w = World(new List<Agent> { a }, new List<Egg> { dropped });
             Assert.IsFalse(w.HasFreshEggReport(a));
-            Assert.AreEqual(ActionType.Hold, new UtilityBrain().Decide(a, w).Type, "an unseen egg must not leak to a soldier who was never told");
+            Vector3 first = new UtilityBrain().Decide(a, w).Destination;
+            dropped.Position = new Vector3(-150f, 0f, -90f);
+            a.Searched = 0;
+            Assert.AreEqual(first, new UtilityBrain().Decide(a, w).Destination, "it may go looking, but where the egg really lies must make no difference");
+            Assert.Greater((first - new Vector3(200f, 0f, 90f)).magnitude, 1f);
         }
 
         private sealed class StraightPathfinder : IPathfinder

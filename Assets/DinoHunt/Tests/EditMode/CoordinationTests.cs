@@ -109,7 +109,7 @@ namespace DinoHunt.Tests
         }
 
         [Test]
-        public void SoldiersOnlyKnowOfEggs_ATeammateReported()
+        public void SoldiersOnlyKnowOfEggs_TheySawOrATeammateReported()
         {
             int reports = 0;
             for (ulong seed = 1; seed <= 12; seed++)
@@ -118,7 +118,9 @@ namespace DinoHunt.Tests
                 var boxes = ArenaGeometry.Build(layout, seed, buildingPaletteSize: 4);
                 var sink = new InMemoryEventSink();
                 var config = new MatchConfig { seed = seed };
-                var sim = new Simulation(config, ArenaGeometry.MakePoints(layout), new GridPathfinder(boxes, layout), new AnalyticLineOfSight(boxes), sink);
+                var los = new AnalyticLineOfSight(boxes);
+                ArenaPoints points = ArenaGeometry.MakePoints(layout);
+                var sim = new Simulation(config, points, new GridPathfinder(boxes, layout), los, sink);
                 sim.Start();
 
                 var before = new double[sim.Agents.Count];
@@ -126,13 +128,17 @@ namespace DinoHunt.Tests
                 for (int t = 0; t < 60 * 300 && sim.IsRunning; t++)
                 {
                     int firstLine = sink.Lines.Count;
+                    var stood = new Vector3[sim.Agents.Count];
+                    foreach (Agent a in sim.Agents) stood[a.Id] = a.Position;
                     sim.Step();
                     foreach (Agent a in sim.Agents)
                     {
                         if (a.HeardEggAt > before[a.Id])
                         {
                             reports++;
-                            Assert.IsTrue(WasReportedBy(sink.Lines, firstLine, a, sim, config.agentSightRange), $"seed {seed}: agent {a.Id} learned of an egg nobody on its team reported");
+                            bool sawIt = (a.HeardEggPos - stood[a.Id]).magnitude <= config.agentSightRange + 1f
+                                         && (los.CanSee(points.Eye(stood[a.Id]), points.Eye(a.HeardEggPos)) || los.CanSee(points.Eye(a.Position), points.Eye(a.HeardEggPos)));
+                            Assert.IsTrue(sawIt || WasReportedBy(sink.Lines, firstLine, a, sim, config.agentSightRange), $"seed {seed}: agent {a.Id} learned of an egg it did not see and nobody on its team reported");
                         }
                         before[a.Id] = a.HeardEggAt;
                     }

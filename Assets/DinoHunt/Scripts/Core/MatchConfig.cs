@@ -182,6 +182,9 @@ namespace DinoHunt.Core
         [Tooltip("Full field-of-view cone width in degrees, centered on facing. Wide 'alert' cone, not human FPS-narrow.")]
         public float agentFovDegrees = 140f;
 
+        [Tooltip("Seconds a soldier stays aware of an enemy or raptor after losing sight of it. 0 = forgets at once, which makes soldiers turn back and forth on the spot.")]
+        public float sightMemorySeconds = 1.5f;
+
         [Tooltip("Seconds a raptor screech stays as a 'something's hunting' alert for agents who can't see the raptor directly (sound, not sight — GDD §8.4).")]
         public float raptorAlertSeconds = 6f;
 

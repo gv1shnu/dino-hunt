@@ -28,8 +28,14 @@ namespace DinoHunt.Sim
         private const float LowHealthFraction = 0.45f;
         private const float IsolationRadius = 30f;
         private const float SupportRadius = 45f;   // teammates this close count as backup
+        private const float SupportLostRadius = 60f; // a hunt goes on until backup is further off than this
         private const float FleeDistance = 40f;
         private const float EscortRadius = 90f;    // won't cross the map to babysit a carrier
+
+        private const float RaptorShakenOffRadius = 34f; // one that came close stays a danger up to here
+        private const float NerveSeconds = 10f;          // of retreating without being hit, then it goes back in
+        private const float CarryOn = 0.15f;       // what the present action is worth on top, so near ties do not swap every tick
+        private const float RegroupedRadius = 22f; // once regrouping, walk until this close rather than stop at the edge of isolation
 
         private static readonly Personality Default = new Personality();
 
@@ -51,10 +57,12 @@ namespace DinoHunt.Sim
             float force = w.ForceRatio(a, SupportRadius);      // >1 supported, <1 outnumbered
             bool outnumbered = force < 1f;
             float pressure = Mathf.Clamp01(1f - force);        // 0 when even or better, →1 when badly outnumbered
-            bool matesNear = w.TeammatesWithin(a, SupportRadius) > 0;
+            bool matesNear = w.TeammatesWithin(a, a.Doing == ActionType.HuntRaptor ? SupportLostRadius : SupportRadius) > 0;
 
-            bool raptorVisible = raptor != null && dRaptor < RaptorDangerRadius;
-            float raptorProx = raptorVisible ? Mathf.Clamp01(1f - dRaptor / RaptorDangerRadius) : 0f;
+            float dangerRadius = a.WaryOfRaptor ? RaptorShakenOffRadius : RaptorDangerRadius;
+            bool raptorVisible = raptor != null && dRaptor < dangerRadius;
+            a.WaryOfRaptor = raptorVisible;
+            float raptorProx = raptorVisible ? Mathf.Clamp01(1f - dRaptor / dangerRadius) : 0f;
             bool raptorHeard = w.RaptorAlertActive(a);
             bool raptorThreat = raptorVisible || raptorHeard;
 
@@ -67,7 +75,7 @@ namespace DinoHunt.Sim
                 float flee = (0.4f + p.caution * 1.9f) * raptorProx + (carrying ? 0.7f * raptorProx : 0f);
                 Vector3 away = a.Position - raptor.Position; away.y = 0f;
                 Vector3 fleeDest = a.Position + (away.sqrMagnitude > 1e-4f ? away.normalized : (ownBase - a.Position).normalized) * FleeDistance;
-                Consider(ref best, ref bestScore, flee, ActionType.FleeRaptor, null, fleeDest, "fleeing the raptor!");
+                Consider(a, ref best, ref bestScore, flee, ActionType.FleeRaptor, null, fleeDest, "fleeing the raptor!");
 
                 // Hunting is a team investment (a raptor costs 2x an agent in bullets). Solo attempts
                 // are permitted and usually fatal — a deliberate design choice, see docs/DECISIONS.md.
@@ -78,14 +86,14 @@ namespace DinoHunt.Sim
                     hunt += matesNear ? p.teamplay * 1.0f : -0.40f;
                     hunt += (1f - raptorHf) * 0.8f;
                     if (wounded) hunt -= p.caution * 1.2f;
-                    ConsiderRaptor(ref best, ref bestScore, hunt, raptor, "hunting the raptor");
+                    ConsiderRaptor(a, ref best, ref bestScore, hunt, raptor, "hunting the raptor");
                 }
             }
             else if (raptorHeard)
             {
                 // A scream somewhere in the sector should colour the decision, not veto the heist.
                 float s = 0.08f + p.caution * 0.50f;
-                Consider(ref best, ref bestScore, s, ActionType.FleeRaptor, null, ownBase, "raptor's out there — pulling back");
+                Consider(a, ref best, ref bestScore, s, ActionType.FleeRaptor, null, ownBase, "raptor's out there — pulling back");
             }
 
             // ---- objective ----
@@ -95,14 +103,14 @@ namespace DinoHunt.Sim
                 if (wounded) s += p.caution * 1.2f + (1f - hf) * 0.8f;  // get it home before you drop it
                 if (raptorThreat) s += p.caution * 0.5f;
                 if (outnumbered) s += p.caution * 0.6f * pressure;
-                Consider(ref best, ref bestScore, s, ActionType.DeliverEgg, null, ownBase, "delivering the egg");
+                Consider(a, ref best, ref bestScore, s, ActionType.DeliverEgg, null, ownBase, "delivering the egg");
             }
             else if (w.AnyEggInNest())
             {
                 float s = 0.25f + p.greed * 1.6f;
                 if (raptorVisible) s -= p.caution * 1.4f + raptorProx;
                 else if (raptorHeard) s -= p.caution * 0.35f;
-                Consider(ref best, ref bestScore, s, ActionType.GrabEgg, null, w.Points.Nest, "going for an egg");
+                Consider(a, ref best, ref bestScore, s, ActionType.GrabEgg, null, w.Points.Nest, "going for an egg");
             }
 
             // ---- combat ----
@@ -114,7 +122,7 @@ namespace DinoHunt.Sim
                 if (enemyHf < 0.5f) s += 0.5f;            // finish the wounded
                 if (wounded) s -= p.caution * 1.6f;
                 if (carrying) s -= 0.6f;                  // carriers would rather run
-                Consider(ref best, ref bestScore, s, ActionType.Engage, enemy, enemy.Position, "engaging " + Name(enemy));
+                Consider(a, ref best, ref bestScore, s, ActionType.Engage, enemy, enemy.Position, "engaging " + Name(enemy));
             }
 
             // Intercepting a carrier is greed expressed through violence — worth more than a normal
@@ -124,7 +132,7 @@ namespace DinoHunt.Sim
                 float s = 0.20f + p.greed * 1.2f + p.aggression * 0.7f;
                 s += (force - 1f) * 0.5f;
                 if (wounded) s -= p.caution * 1.3f;
-                Consider(ref best, ref bestScore, s, ActionType.Intercept, carrierTarget, carrierTarget.Position,
+                Consider(a, ref best, ref bestScore, s, ActionType.Intercept, carrierTarget, carrierTarget.Position,
                          "intercepting " + Name(carrierTarget));
             }
 
@@ -138,8 +146,9 @@ namespace DinoHunt.Sim
             if ((wounded && threatened) || outnumbered)
             {
                 float s = p.caution * 1.8f * (1f - hf) + p.caution * 1.2f * pressure;
+                s *= Mathf.Clamp01(1f - a.RetreatedFor / NerveSeconds);
                 if (carrying) s *= 0.5f; // the egg is the priority; DeliverEgg already handles fleeing home
-                Consider(ref best, ref bestScore, s, ActionType.Retreat, null, ownBase,
+                Consider(a, ref best, ref bestScore, s, ActionType.Retreat, null, ownBase,
                          wounded ? "retreating, hurt" : "falling back, outnumbered");
             }
 
@@ -150,7 +159,7 @@ namespace DinoHunt.Sim
                 // Escort exists only because carriers are slow and raptor-flagged (GDD §11.4).
                 float s = 0.15f + p.teamplay * 1.6f;
                 if (outnumbered) s += p.teamplay * 0.4f;
-                Consider(ref best, ref bestScore, s, ActionType.Escort, null, friendCarrier.Position,
+                Consider(a, ref best, ref bestScore, s, ActionType.Escort, null, friendCarrier.Position,
                          "escorting " + Name(friendCarrier));
             }
 
@@ -163,37 +172,42 @@ namespace DinoHunt.Sim
             if (enemy == null && w.HasFreshEnemyReport(a) && !carrying)
             {
                 float s = 0.12f + p.teamplay * 0.9f + p.aggression * 0.6f;
-                Consider(ref best, ref bestScore, s, ActionType.Investigate, null, a.HeardEnemyPos, "moving on a callout");
+                Consider(a, ref best, ref bestScore, s, ActionType.Investigate, null, a.HeardEnemyPos, "moving on a callout");
             }
 
             if (!carrying && w.HasFreshEggReport(a))
             {
                 float s = 0.10f + p.greed * 1.1f + p.teamplay * 0.4f;
-                Consider(ref best, ref bestScore, s, ActionType.Investigate, null, a.HeardEggPos, "going for a called egg");
+                Consider(a, ref best, ref bestScore, s, ActionType.Investigate, null, a.HeardEggPos, "going for a called egg");
             }
 
-            if (mate != null && dMate > IsolationRadius)
+            if (!carrying && w.ShouldSearch(a))
+                Consider(a, ref best, ref bestScore, 0.45f + p.greed * 0.6f, ActionType.Investigate, null, w.NextPlaceToSearch(a), "looking for a lost egg");
+
+            if (mate != null && dMate > (a.Doing == ActionType.Regroup ? RegroupedRadius : IsolationRadius))
             {
                 float iso = Mathf.Clamp01(dMate / (IsolationRadius * 2f));
                 float s = p.teamplay * 1.5f * iso;
                 if (raptorThreat) s += p.teamplay * 0.6f;   // isolation is what raptors hunt
                 if (outnumbered) s += p.teamplay * 0.8f * pressure;
-                Consider(ref best, ref bestScore, s, ActionType.Regroup, null, mate.Position, "regrouping");
+                Consider(a, ref best, ref bestScore, s, ActionType.Regroup, null, mate.Position, "regrouping");
             }
 
             return best;
         }
 
-        private static void Consider(ref Decision best, ref float bestScore, float score,
+        private static void Consider(Agent a, ref Decision best, ref float bestScore, float score,
                                      ActionType type, Agent target, Vector3 dest, string intent)
         {
+            if (type == a.Doing) score += CarryOn;
             if (score <= bestScore) return;
             bestScore = score;
             best = new Decision { Type = type, TargetEnemy = target, Destination = dest, Intent = intent };
         }
 
-        private static void ConsiderRaptor(ref Decision best, ref float bestScore, float score, Raptor target, string intent)
+        private static void ConsiderRaptor(Agent a, ref Decision best, ref float bestScore, float score, Raptor target, string intent)
         {
+            if (a.Doing == ActionType.HuntRaptor) score += CarryOn;
             if (score <= bestScore) return;
             bestScore = score;
             best = new Decision { Type = ActionType.HuntRaptor, TargetRaptor = target, Destination = target.Position, Intent = intent };

@@ -55,6 +55,12 @@ namespace DinoHunt.Sim
         /// <summary>How long a teammate's callout stays actionable.</summary>
         public float RadioMemorySeconds = 12f;
 
+        /// <summary>
+        /// How long a soldier stays aware of an enemy or raptor it can no longer see. With 0 it forgets one
+        /// the moment it turns to run, turns back, sees it again, and so on, every tick.
+        /// </summary>
+        public float SightMemorySeconds;
+
         /// <summary>Advance the perception clock. Call once per tick before use.</summary>
         public void BeginTick(double now) => _now = now;
 
@@ -102,6 +108,27 @@ namespace DinoHunt.Sim
             return _los.CanSee(Points.Eye(self.Position), Points.Eye(targetPos));
         }
 
+        /// <summary>In sight now, or seen a moment ago.</summary>
+        private bool Knows(Agent self, Vector3 pos, ref double[] sawAt, int index, int count)
+        {
+            if (SightMemorySeconds <= 0f) return CanPerceive(self, pos);
+            if (sawAt == null)
+            {
+                sawAt = new double[count];
+                for (int i = 0; i < count; i++) sawAt[i] = double.NegativeInfinity;
+            }
+            if (sawAt[index] == _now) return true; // already looked this tick
+            if (CanPerceive(self, pos))
+            {
+                sawAt[index] = _now;
+                return true;
+            }
+            return _now - sawAt[index] <= SightMemorySeconds;
+        }
+
+        private bool KnowsAgent(Agent self, int i) => Knows(self, Agents[i].Position, ref self.SawAgentAt, i, Agents.Count);
+        private bool KnowsRaptor(Agent self, int i) => Knows(self, Raptors[i].Position, ref self.SawRaptorAt, i, Raptors.Count);
+
         public Vector3 OwnBase(Agent a) => a.Team == Team.Blue ? Points.BlueBase : Points.RedBase;
 
         public Agent NearestEnemy(Agent self, out float dist)
@@ -111,7 +138,7 @@ namespace DinoHunt.Sim
             {
                 Agent o = Agents[i];
                 if (o == self || !o.IsAlive || o.Team == self.Team) continue;
-                if (!CanPerceive(self, o.Position)) continue;
+                if (!KnowsAgent(self, i)) continue;
                 float sq = (o.Position - self.Position).sqrMagnitude;
                 if (sq < bestSq) { bestSq = sq; best = o; }
             }
@@ -127,7 +154,7 @@ namespace DinoHunt.Sim
             {
                 Agent o = Agents[i];
                 if (o == self || !o.IsAlive || o.Team == self.Team || o.CarriedEgg == null) continue;
-                if (!CanPerceive(self, o.Position)) continue;
+                if (!KnowsAgent(self, i)) continue;
                 float sq = (o.Position - self.Position).sqrMagnitude;
                 if (sq < bestSq) { bestSq = sq; best = o; }
             }
@@ -156,7 +183,7 @@ namespace DinoHunt.Sim
             {
                 Raptor r = Raptors[i];
                 if (!r.IsAlive) continue;
-                if (!CanPerceive(self, r.Position)) continue;
+                if (!KnowsRaptor(self, i)) continue;
                 float sq = (r.Position - self.Position).sqrMagnitude;
                 if (sq < bestSq) { bestSq = sq; best = r; }
             }
@@ -187,6 +214,92 @@ namespace DinoHunt.Sim
             return false;
         }
 
+        // ---- looking for a lost egg ----
+
+        private const float LookRadius = 30f;
+        private Vector3[] _places;
+
+        /// <summary>Where one can walk, so nobody is sent to look inside a building. Null: open ground everywhere.</summary>
+        public IGroundCheck Ground;
+
+        /// <summary>
+        /// Where to look next for an egg nobody has reported: the nearest place along the ways in that this
+        /// soldier has not looked at yet. Once it has been everywhere it starts again.
+        /// </summary>
+        public Vector3 NextPlaceToSearch(Agent self)
+        {
+            _places ??= PlacesToSearch();
+            ulong all = _places.Length >= 64 ? ulong.MaxValue : (1UL << _places.Length) - 1;
+            int best = -1;
+            float bestSq = float.PositiveInfinity;
+            for (int i = 0; i < _places.Length && i < 64; i++)
+            {
+                if ((self.Searched & (1UL << i)) != 0) continue;
+                float sq = (_places[i] - self.Position).sqrMagnitude;
+                if (sq < 9f || (sq < LookRadius * LookRadius && CanPerceive(self, _places[i])))
+                {
+                    self.Searched |= 1UL << i;
+                    continue;
+                }
+                if (sq < bestSq) { bestSq = sq; best = i; }
+            }
+            if ((self.Searched & all) == all) self.Searched = 0;
+            return best >= 0 ? _places[best] : Points.Nest;
+        }
+
+        private Vector3[] PlacesToSearch()
+        {
+            var places = new List<Vector3> { Points.Nest, Points.BlueBase, Points.RedBase };
+            foreach (Vector3[] lane in Points.Lanes)
+                foreach (Vector3 p in lane)
+                {
+                    places.Add(p);
+                    places.Add(new Vector3(-p.x, p.y, p.z));
+                }
+            if (Points.Lanes.Length == 0) // open ground: a few stops on the way across it
+                foreach (float t in new[] { 0.33f, 0.66f })
+                {
+                    AddClear(places, Vector3.Lerp(Points.Nest, Points.BlueBase, t));
+                    AddClear(places, Vector3.Lerp(Points.Nest, Points.RedBase, t));
+                }
+            return places.ToArray();
+        }
+
+        /// <summary>The spot itself, or the nearest one beside it that is not in a building.</summary>
+        private void AddClear(List<Vector3> places, Vector3 spot)
+        {
+            for (float side = 0f; side <= 80f; side += 8f)
+                foreach (float z in new[] { side, -side })
+                {
+                    Vector3 p = spot + new Vector3(0f, 0f, z);
+                    if (Ground != null && !Ground.IsClear(p, p + new Vector3(0.1f, 0f, 0f))) continue;
+                    places.Add(p);
+                    return;
+                }
+        }
+
+        /// <summary>An egg neither side has banked and no teammate carries. It may lie somewhere or be in a rival's
+        /// arms: a soldier cannot tell which, so this does not say.</summary>
+        private bool AnyEggMissing(Agent self)
+        {
+            for (int i = 0; i < Eggs.Count; i++)
+            {
+                Egg egg = Eggs[i];
+                if (egg.State == EggState.InNest || egg.State == EggState.Delivered) continue;
+                bool ours = false;
+                for (int j = 0; j < Agents.Count; j++)
+                    if (Agents[j].IsAlive && Agents[j].Team == self.Team && Agents[j].CarriedEgg == egg) ours = true;
+                if (!ours) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The nest is empty but the match goes on, and nobody has said where the missing egg is. Everyone
+        /// can work out that much from the score; this does not say where it lies.
+        /// </summary>
+        public bool ShouldSearch(Agent self) => !AnyEggInNest() && AnyEggMissing(self) && !HasFreshEggReport(self);
+
         // ---- local tactical picture ----
         //
         // Force awareness is what turns a firefight into a decision. Without it every agent that can
@@ -194,7 +307,7 @@ namespace DinoHunt.Sim
         // other and no personality trait can change the outcome. Comparing local numbers gives
         // aggression something to be brave *about* and caution something to run *from*.
 
-        /// <summary>Living enemies this agent can actually perceive.</summary>
+        /// <summary>Living enemies this agent sees, or saw a moment ago.</summary>
         public int VisibleEnemyCount(Agent self)
         {
             int n = 0;
@@ -202,7 +315,7 @@ namespace DinoHunt.Sim
             {
                 Agent o = Agents[i];
                 if (o == self || !o.IsAlive || o.Team == self.Team) continue;
-                if (CanPerceive(self, o.Position)) n++;
+                if (KnowsAgent(self, i)) n++;
             }
             return n;
         }

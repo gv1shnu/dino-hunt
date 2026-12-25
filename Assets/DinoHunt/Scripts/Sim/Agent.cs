@@ -68,6 +68,21 @@ namespace DinoHunt.Sim
         public Vector3 HeardEggPos;
         public double HeardEggAt = double.NegativeInfinity;
 
+        /// <summary>What it is doing now, as of its last decision. A brain leans towards carrying on with it.</summary>
+        public ActionType Doing;
+
+        /// <summary>A raptor came close and has not been shaken off yet. It takes more distance to calm down than to take fright.</summary>
+        public bool WaryOfRaptor;
+
+        /// <summary>Seconds spent retreating since it was last hit. Fear wears off: nothing heals by waiting.</summary>
+        public float RetreatedFor;
+
+        // When each of the others was last actually seen, by place in the match's lists. See WorldView.Knows.
+        public double[] SawAgentAt, SawRaptorAt;
+
+        /// <summary>Places already looked at in the search for a lost egg, one bit each. See WorldView.NextPlaceToSearch.</summary>
+        public ulong Searched;
+
         /// <summary>Which way to the nest this soldier takes on the current trip. -1 = the map has no lanes.</summary>
         public int Lane = -1;
 

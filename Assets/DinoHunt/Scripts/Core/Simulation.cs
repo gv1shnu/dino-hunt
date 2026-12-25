@@ -108,7 +108,9 @@ namespace DinoHunt.Core
 
             _world = new WorldView(_agents, _raptors, _eggs, _points, _los, config.agentSightRange, config.agentFovDegrees)
             {
-                RadioMemorySeconds = config.radioMemorySeconds
+                RadioMemorySeconds = config.radioMemorySeconds,
+                Ground = pathfinder as IGroundCheck,
+                SightMemorySeconds = config.sightMemorySeconds
             };
         }
 
@@ -263,6 +265,8 @@ namespace DinoHunt.Core
 
             Decision d = _brain.Decide(agent, _world);
             SetIntent(agent, d.Intent);
+            agent.Doing = d.Type;
+            if (d.Type == ActionType.Retreat) agent.RetreatedFor += Config.fixedDeltaTime;
 
             // Engage and Intercept differ in why they were chosen, not in how they execute:
             // close to weapon range, then hold and fire.
@@ -403,7 +407,13 @@ namespace DinoHunt.Core
                 Say(agent, "raptor_spotted", raptor.Position);
             agent.CalledOutRaptor = seesRaptor;
 
-            Egg dropped = Config.calloutEgg ? _world.NearestVisibleDroppedEgg(agent, out _) : null;
+            Egg seen = _world.NearestVisibleDroppedEgg(agent, out _);
+            if (seen != null) // its own eyes count for as much as a teammate's word
+            {
+                agent.HeardEggPos = seen.Position;
+                agent.HeardEggAt = Clock.Time;
+            }
+            Egg dropped = Config.calloutEgg ? seen : null;
             int droppedId = dropped != null ? dropped.Id : -1;
             if (dropped != null && agent.CalledOutDroppedEggId != droppedId && TeamMaySay(agent, "egg"))
             {
@@ -541,6 +551,7 @@ namespace DinoHunt.Core
 
         private void ApplyDamage(Agent target, float amount, string attackerId, string cause, string weapon, Agent attacker = null)
         {
+            target.RetreatedFor = 0f;
             if (!target.IsAlive) return;
 
             target.Health -= amount;
@@ -594,7 +605,7 @@ namespace DinoHunt.Core
                 {
                     r.Target = null;
                 }
-                else if (CanRaptorSense(r, r.Target))
+                else if (CanRaptorSense(r, r.Target) && WithinReach(r, r.Target))
                 {
                     r.LostSightTimer = 0f;
                 }
@@ -606,7 +617,7 @@ namespace DinoHunt.Core
             }
 
             // Leash: too far from the nest -> abandon the hunt and head back.
-            if (Vector3.Distance(r.Position, Territory(r)) > Config.raptorLeashDistance)
+            if (Vector3.Distance(r.Position, Territory(r)) > Config.raptorLeashDistance + 0.5f) // it may stand right at the end of it
                 r.Target = null;
 
             if (r.Target == null)
@@ -818,6 +829,15 @@ namespace DinoHunt.Core
             return _los.CanSee(_points.Eye(r.Position), _points.Eye(a.Position));
         }
 
+        /// <summary>Whether a raptor could bite an agent where it stands without breaking its leash. Prey beyond
+        /// that is not worth a hunt: the raptor would only stand at the end of the leash and scream.</summary>
+        private bool WithinReach(Raptor r, Agent a)
+        {
+            float reach = Config.raptorLeashDistance + Config.clawRange;
+            Vector3 d = a.Position - Territory(r); d.y = 0f;
+            return d.sqrMagnitude <= reach * reach;
+        }
+
         private Agent AcquireRaptorTarget(Raptor r)
         {
             bool gunfireAlert = (Clock.Time - _lastGunfireTime) < 2.0
@@ -829,7 +849,7 @@ namespace DinoHunt.Core
             for (int i = 0; i < _agents.Count; i++)
             {
                 Agent a = _agents[i];
-                if (!a.IsAlive) continue;
+                if (!a.IsAlive || !WithinReach(r, a)) continue;
 
                 bool nearNest = (a.Position - Territory(r)).sqrMagnitude <= Config.raptorAggroRadius * Config.raptorAggroRadius;
                 bool inSight = CanRaptorSense(r, a);
