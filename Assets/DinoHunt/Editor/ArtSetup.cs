@@ -20,7 +20,7 @@ namespace DinoHunt.Editor
 
         // Ground the feet cover at normal playback, in metres a second on a raptor 5 m long: 0.30 of its length in
         // the 40 frames of a stalking stride, 0.925 in the 16 of a running one. UnitModel mixes them for paces between.
-        private const float RaptorLengthMetres = 5f, StalkSpeed = 0.30f * 5f * 30f / 40f, RunSpeed = 0.925f * 5f * 30f / 16f;
+        private const float RaptorLengthMetres = 5f, StalkSpeed = 0.30f * 5f * 30f / 40f, RunSpeed = 0.925f * 5f * 30f / 16f, TrotSpeed = 0.587f * 5f * 30f / 22f;
 
         [MenuItem("DinoHunt/Setup Art Models")]
         public static void Run()
@@ -52,6 +52,8 @@ namespace DinoHunt.Editor
             var clips = AssetDatabase.LoadAllAssetsAtPath(RaptorPath).OfType<AnimationClip>().ToArray();
             raptor.FindPropertyRelative("stalk").objectReferenceValue = FindClip(clips, "Stalk");
             raptor.FindPropertyRelative("stalkClipSpeed").floatValue = StalkSpeed * perMetre;
+            raptor.FindPropertyRelative("trot").objectReferenceValue = FindClip(clips, "Trot");
+            raptor.FindPropertyRelative("trotClipSpeed").floatValue = TrotSpeed * perMetre;
             raptor.FindPropertyRelative("lunge").objectReferenceValue = FindClip(clips, "Lunge");
             raptor.FindPropertyRelative("death").objectReferenceValue = FindClip(clips, "Death");
             raptor.FindPropertyRelative("yawOffset").floatValue = 180f;    // the file looks down -Z
@@ -145,7 +147,7 @@ namespace DinoHunt.Editor
         public static void MakeMaterials()
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(ArtSetup.RaptorPath);
-            Remap(importer, "RaptorSkin", Color.white, 0.35f, true);
+            Remap(importer, "RaptorSkin", Color.white, 0.18f, true);
             Remap(importer, "Mouth", new Color(0.44f, 0.14f, 0.13f), 0.75f, false);
             Remap(importer, "Teeth", new Color(0.87f, 0.81f, 0.68f), 0.7f, false);
             Remap(importer, "Claw", new Color(0.14f, 0.13f, 0.13f), 0.7f, false);
@@ -191,7 +193,7 @@ namespace DinoHunt.Editor
             foreach (ModelImporterClipAnimation clip in clips)
             {
                 clip.name = clip.name.Substring(clip.name.LastIndexOf('|') + 1);
-                clip.loopTime = clip.name == "Idle" || clip.name == "Stalk" || clip.name == "Run";
+                clip.loopTime = clip.name == "Idle" || clip.name == "Stalk" || clip.name == "Trot" || clip.name == "Run";
             }
             importer.clipAnimations = clips;
         }
@@ -222,6 +224,10 @@ namespace DinoHunt.Editor
             var importer = (TextureImporter)assetImporter;
             if (assetPath.EndsWith("_normal.png")) importer.textureType = TextureImporterType.NormalMap;
             importer.maxTextureSize = 2048;
+            TextureImporterPlatformSettings web = importer.GetPlatformTextureSettings("WebGL"); // a quarter of the download
+            web.overridden = true;
+            web.maxTextureSize = 1024;
+            importer.SetPlatformTextureSettings(web);
         }
     }
 }

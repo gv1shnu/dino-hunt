@@ -36,6 +36,9 @@ namespace DinoHunt.View
         [Tooltip("Looping slow, low walk, used below running speed. Optional: without it the move clip covers every speed.")]
         public AnimationClip stalk;
 
+        [Tooltip("Looping pace between the stalk and the run. Optional: without it those two are mixed.")]
+        public AnimationClip trot;
+
         [Tooltip("One-shot leap at the end of a charge. Optional.")]
         public AnimationClip lunge;
 
@@ -51,6 +54,9 @@ namespace DinoHunt.View
         [Tooltip("World speed (units/s) at which the stalk clip plays at 1x.")]
         public float stalkClipSpeed = 3f;
 
+        [Tooltip("World speed (units/s) at which the trot clip plays at 1x.")]
+        public float trotClipSpeed = 4f;
+
         [Tooltip("World speed (units/s) at which the move clip plays at 1x. Faster/slower movement speeds the clip up/down.")]
         public float moveClipSpeed = 6f;
 
@@ -65,7 +71,7 @@ namespace DinoHunt.View
 
     /// <summary>
     /// Runtime driver for an instantiated art model: strips physics, applies a team tint, and blends
-    /// idle, stalk and move by speed, with one-shots (action, lunge, death) on top, in a tiny
+    /// idle, stalk, trot and move by speed, with one-shots (action, lunge, death) on top, in a tiny
     /// PlayableGraph (no AnimatorController asset needed).
     /// Pure presentation — reads positions the view already has and never touches the Simulation.
     /// </summary>
@@ -75,10 +81,10 @@ namespace DinoHunt.View
         private static readonly int GltfBaseColor = Shader.PropertyToID("baseColorFactor");
 
         private UnitModelSlot _slot;
-        private float _clipSpeed, _stalkSpeed;
+        private float _clipSpeed, _stalkSpeed, _trotSpeed;
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
-        private AnimationClipPlayable _idle, _move, _stalk;
+        private AnimationClipPlayable _idle, _move, _stalk, _trot;
         private readonly AnimationClipPlayable[] _once = new AnimationClipPlayable[3]; // action, lunge, death
         private int _playing = -1;
         private float _playingTime, _playingWeight;
@@ -117,6 +123,7 @@ namespace DinoHunt.View
             var model = go.AddComponent<UnitModel>();
             model._clipSpeed = slot.moveClipSpeed * size; // smaller legs cover less ground per stride
             model._stalkSpeed = slot.stalkClipSpeed * size;
+            model._trotSpeed = slot.trotClipSpeed * size;
             model.Init(slot);
             return model;
         }
@@ -163,13 +170,14 @@ namespace DinoHunt.View
 
             _graph = PlayableGraph.Create($"{name}_Anim");
             _graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-            _mixer = AnimationMixerPlayable.Create(_graph, 6);
+            _mixer = AnimationMixerPlayable.Create(_graph, 7);
             _idle = Connect(slot.idle, 0, 1f);
             _move = Connect(slot.move, 1, 0f);
             _stalk = Connect(slot.stalk, 2, 0f);
             _once[0] = Connect(slot.action, 3, 0f);
             _once[1] = Connect(slot.lunge, 4, 0f);
             _once[2] = Connect(slot.death, 5, 0f);
+            _trot = Connect(slot.trot, 6, 0f);
 
             var output = AnimationPlayableOutput.Create(_graph, "Anim", animator);
             output.SetSourcePlayable(_mixer);
@@ -179,6 +187,7 @@ namespace DinoHunt.View
             {
                 _stalk.SetSpeed(0);
                 _move.SetSpeed(0);
+                if (_trot.IsValid()) _trot.SetSpeed(0);
             }
             else if (_move.IsValid() && slot.move.length > 0f)
                 _move.SetTime(UnityEngine.Random.value * slot.move.length);
@@ -241,16 +250,20 @@ namespace DinoHunt.View
             float targetMove = _move.IsValid() ? Mathf.Clamp01(_speed / (slowest * 0.3f)) : 0f;
             if (!_idle.IsValid()) targetMove = 1f;
             _moveWeight = Mathf.MoveTowards(_moveWeight, targetMove, dt * BlendRate * 0.5f);
-            float run = _stalk.IsValid() ? Mathf.InverseLerp(_stalkSpeed, _clipSpeed, _speed) : 1f;
+            // How much of each pace: only ever two neighbours at a time, and all of it in one at that pace's own speed.
+            float walk = _stalk.IsValid() ? 1f - Mathf.InverseLerp(_stalkSpeed, _trot.IsValid() ? _trotSpeed : _clipSpeed, _speed) : 0f;
+            float run = !_stalk.IsValid() ? 1f : _trot.IsValid() ? Mathf.InverseLerp(_trotSpeed, _clipSpeed, _speed) : 1f - walk;
+            float trot = 1f - walk - run;
             if (_stalk.IsValid() && _move.IsValid())
             {
-                // Both gaits keep step: one place in the stride for the two of them, moved on by the ground
+                // The gaits keep step: one place in the stride for all of them, moved on by the ground
                 // covered. So a pace between a stalk and a run is a true mixture, and the feet do not slide.
-                float walkLength = _slot.stalk.length, runLength = _slot.move.length;
-                float stride = Mathf.Lerp(_stalkSpeed * walkLength, _clipSpeed * runLength, run);
+                float walkLength = _slot.stalk.length, runLength = _slot.move.length, trotLength = _trot.IsValid() ? _slot.trot.length : 0f;
+                float stride = _stalkSpeed * walkLength * walk + _trotSpeed * trotLength * trot + _clipSpeed * runLength * run;
                 _stride = Mathf.Repeat(_stride + _speed * dt / Mathf.Max(0.01f, stride), 1f);
                 _stalk.SetTime(_stride * walkLength);
                 _move.SetTime(_stride * runLength);
+                if (_trot.IsValid()) _trot.SetTime(_stride * trotLength);
             }
             else if (_move.IsValid()) _move.SetSpeed(StrideRate(_clipSpeed));
 
@@ -274,7 +287,8 @@ namespace DinoHunt.View
             float loco = 1f - (_playing >= 0 ? _playingWeight : 0f);
             _mixer.SetInputWeight(0, loco * (1f - _moveWeight));
             _mixer.SetInputWeight(1, loco * _moveWeight * run);
-            _mixer.SetInputWeight(2, loco * _moveWeight * (1f - run));
+            _mixer.SetInputWeight(2, loco * _moveWeight * walk);
+            _mixer.SetInputWeight(6, loco * _moveWeight * trot);
         }
 
         /// <summary>How fast to play a walking clip so the feet keep up with the ground.</summary>

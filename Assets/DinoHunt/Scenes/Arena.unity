@@ -307,12 +307,14 @@ MonoBehaviour:
     move: {fileID: 9081044715818366475, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
     action: {fileID: -7681753392555605996, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
     stalk: {fileID: 0}
+    trot: {fileID: 0}
     lunge: {fileID: 0}
     death: {fileID: 0}
     actionFrom: 0
     lungeFrom: 0
     lungeTo: 0
     stalkClipSpeed: 3
+    trotClipSpeed: 4
     moveClipSpeed: 20
     tintMaterialFilter: Character_Main
     hideNodes:
@@ -338,12 +340,14 @@ MonoBehaviour:
     move: {fileID: -3123440188449852770, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
     action: {fileID: -4447229485686126010, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
     stalk: {fileID: 3520796673164473660, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
+    trot: {fileID: 0}
     lunge: {fileID: 1157859757971152758, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
     death: {fileID: -6122348070669847900, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
     actionFrom: 0.2
     lungeFrom: 0.6
     lungeTo: 1.3
     stalkClipSpeed: 5.3459997
+    trotClipSpeed: 19.018799
     moveClipSpeed: 41.208748
     tintMaterialFilter: 
     hideNodes: []
