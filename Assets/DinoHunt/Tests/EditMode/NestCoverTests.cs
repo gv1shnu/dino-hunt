@@ -158,6 +158,57 @@ namespace DinoHunt.Tests
         }
 
         [Test]
+        public void Grid_NeverFallsBackToAStraightLineThroughABlock()
+        {
+            var path = new List<Vector3>();
+            for (ulong seed = 1; seed <= 100; seed++)
+            {
+                Arena a = Build(seed);
+                var grid = new GridPathfinder(a.Boxes, a.Layout);
+                var rng = new DeterministicRandom(seed);
+                for (int trip = 0; trip < 20; trip++)
+                {
+                    Vector3 from = OpenGround(a, ref rng), to = OpenGround(a, ref rng);
+                    Assert.IsTrue(grid.TryFindPath(from, to, path));
+                    for (int i = 1; i < path.Count; i++)
+                    {
+                        int steps = Mathf.CeilToInt(Vector3.Distance(path[i - 1], path[i]));
+                        for (int s = 0; s <= steps; s++)
+                            Assert.Greater(SmallestGap(Vector3.Lerp(path[i - 1], path[i], s / (float)Mathf.Max(1, steps)), a.Boxes), 0f, $"seed {seed}: route from {from} to {to} goes through a block");
+                    }
+                }
+            }
+        }
+
+        /// <summary>A random spot on the field with room for a unit to stand.</summary>
+        private static Vector3 OpenGround(Arena a, ref DeterministicRandom rng)
+        {
+            while (true)
+            {
+                float hx = ArenaGeometry.HalfX(a.Layout), hz = ArenaGeometry.HalfZ(a.Layout);
+                var p = new Vector3(rng.NextFloat(-hx, hx), 0f, rng.NextFloat(-hz, hz));
+                if (SmallestGap(p, a.Boxes) > NavClearance + 2f) return p;
+            }
+        }
+
+        [Test]
+        public void SimulatedSoldiers_NeverWalkThroughABlock()
+        {
+            for (ulong seed = 1; seed <= 12; seed++)
+            {
+                Arena a = Build(seed);
+                var sim = new Simulation(new MatchConfig { seed = seed }, a.Points, new GridPathfinder(a.Boxes, a.Layout), new AnalyticLineOfSight(a.Boxes));
+                sim.Start();
+                for (int t = 0; t < 60 * 240 && sim.IsRunning; t++)
+                {
+                    sim.Step();
+                    foreach (Agent s in sim.Agents)
+                        if (s.IsAlive) Assert.Greater(SmallestGap(s.Position, a.Boxes), 0f, $"seed {seed}: agent {s.Id} is inside a block at {s.Position}, {s.Intent}");
+                }
+            }
+        }
+
+        [Test]
         public void NavMesh_ReachesNestAndEveryLair_FromBothBases()
         {
             for (ulong seed = 1; seed <= 5; seed++)

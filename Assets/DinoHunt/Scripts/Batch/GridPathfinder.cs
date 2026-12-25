@@ -127,19 +127,16 @@ namespace DinoHunt.Batch
 
             int startIdx = NearestFree(CellZ(start.z) * _w + CellX(start.x));
             int goalIdx = startIdx < 0 ? -1 : NearestFree(CellZ(end.z) * _w + CellX(end.x), _region[startIdx]);
-            if (startIdx < 0 || goalIdx < 0)
+            if (startIdx < 0 || goalIdx < 0 || !Search(startIdx, goalIdx))
             {
-                cornersOut.Add(start);
-                cornersOut.Add(end); // no route: fall back to a straight line rather than freezing
+                cornersOut.Add(start); // nowhere to go: stay put rather than walk through the walls
                 return true;
             }
 
-            if (!Search(startIdx, goalIdx))
-            {
-                cornersOut.Add(start);
-                cornersOut.Add(end);
-                return true;
-            }
+            // A goal in a pocket that cannot be walked into: go as near as possible and stop there, as a
+            // NavMesh does. Carrying on to the goal itself would mean a straight line through a block.
+            int endIdx = NearestFree(CellZ(end.z) * _w + CellX(end.x));
+            if (_region[endIdx] != _region[startIdx]) end = CellCenter(goalIdx);
 
             // Walk the parent chain back, then reverse into world space.
             var raw = new List<Vector3>(32) { end };
