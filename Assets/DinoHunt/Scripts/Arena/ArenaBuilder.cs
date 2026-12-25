@@ -87,7 +87,7 @@ namespace DinoHunt.Arena
         {
             var ground = CreatePrimitive(PrimitiveType.Plane, "Ground", GreyboxMaterials.Ground, _root);
             // Unity's plane is 10x10 units at scale 1; scale to cover the arena with margin.
-            float span = (Extent + 6f) * 2f;
+            float span = (Extent + ArenaGeometry.GroundMargin) * 2f;
             ground.transform.localScale = new Vector3(span / 10f, 1f, span / 10f);
             ground.transform.position = Vector3.zero;
         }

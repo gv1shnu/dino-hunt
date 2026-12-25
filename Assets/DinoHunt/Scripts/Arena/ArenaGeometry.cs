@@ -39,6 +39,8 @@ namespace DinoHunt.Arena
 
         public static float HalfX(ArenaLayout l) => l.nestToBaseDistance + l.baseSize.x * 0.5f;
         public static float HalfZ(ArenaLayout l) => Mathf.Max(l.halfWidth, l.flankRouteOffset + 6f);
+        /// <summary>Ground laid beyond the field's extent on every side. Walkable, so pathfinders must include it.</summary>
+        public const float GroundMargin = 6f;
         public static float Extent(ArenaLayout l) => Mathf.Max(HalfX(l), HalfZ(l));
 
         /// <summary>The waypoints the simulation reasons about. Shared so play and batch agree exactly.</summary>
