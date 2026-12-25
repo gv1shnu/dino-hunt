@@ -332,25 +332,32 @@ namespace DinoHunt.View
         {
             _kit.At = Matrix4x4.identity;
             Vector2 n = FallenBaseMap.Nest;
-            float ground = FallenBaseMap.HeightAt(n.x, n.y);
-            for (int i = 0; i < 620; i++) // a ring of torn branches, woven round the clutch
+            float Floor(float a, float r) => FallenBaseMap.HeightAt(n.x + Mathf.Cos(a) * r, n.y + Mathf.Sin(a) * r);
+            const float Ring = 4.7f; // the eggs lie in a circle 3.6 m from the middle
+            for (int i = 0; i < 1150; i++) // torn branches, woven round the clutch
             {
-                float a = R(0f, Mathf.PI * 2f), r = R(2.1f, 3.5f), pile = 1f - Mathf.Abs(r - 2.8f) / 0.75f;
-                float turn = a + Mathf.PI * 0.5f + R(-0.55f, 0.55f), l = R(0.35f, 1.05f);
-                var c = V(n.x + Mathf.Cos(a) * r, ground + R(0f, 0.42f) * Mathf.Max(0.1f, pile), n.y + Mathf.Sin(a) * r);
-                var d = V(Mathf.Cos(turn) * l, R(-0.14f, 0.16f), Mathf.Sin(turn) * l);
-                _kit.Tube(c - d, c + d, R(0.014f, 0.045f), 0.01f, 4, i % 3 == 0 ? OldWood.Shade(1.3f) : i % 3 == 1 ? Straw.Shade(R(0.8f, 1.6f)) : Wood.Shade(R(0.6f, 1.1f)), false);
+                float a = R(0f, Mathf.PI * 2f), off = R(-0.8f, 0.8f), pile = 1f - Mathf.Abs(off) / 0.95f;
+                float turn = a + Mathf.PI * 0.5f + R(-0.5f, 0.5f), l = R(0.4f, 1.25f);
+                var c = V(n.x + Mathf.Cos(a) * (Ring + off), Floor(a, Ring + off) + R(0f, 0.6f) * Mathf.Max(0.08f, pile), n.y + Mathf.Sin(a) * (Ring + off));
+                var d = V(Mathf.Cos(turn) * l, R(-0.14f, 0.18f), Mathf.Sin(turn) * l);
+                _kit.Tube(c - d, c + d, R(0.016f, 0.05f), 0.01f, 4, i % 3 == 0 ? OldWood.Shade(1.3f) : i % 3 == 1 ? Straw.Shade(R(0.8f, 1.6f)) : Wood.Shade(R(0.6f, 1.1f)), false);
             }
-            for (int i = 0; i < 14; i++) // mud packed between them
+            for (int i = 0; i < 20; i++) // mud packed between them
             {
-                float a = i / 14f * Mathf.PI * 2f;
-                _kit.Lump(V(n.x + Mathf.Cos(a) * 2.8f, ground, n.y + Mathf.Sin(a) * 2.8f), V(0.95f, 0.26f, 0.8f), 0.35f, i, new Skin(SurfaceKind.Earth, 0.10f, 0.075f, 0.05f), 9, 4);
+                float a = i / 20f * Mathf.PI * 2f;
+                _kit.Lump(V(n.x + Mathf.Cos(a) * Ring, Floor(a, Ring), n.y + Mathf.Sin(a) * Ring), V(1.05f, 0.32f, 0.8f), 0.35f, i, new Skin(SurfaceKind.Earth, 0.10f, 0.075f, 0.05f), 9, 4);
             }
-            _kit.Lump(V(n.x, ground - 0.02f, n.y), V(2.6f, 0.09f, 2.6f), 0.3f, 8, Straw.Shade(0.9f), 16, 4, false);
+            for (int i = 0; i < 420; i++) // straw trodden flat
+            {
+                float a = R(0f, 6.283f), r = Mathf.Sqrt(R(0f, 1f)) * 4.2f, turn = R(0f, 6.283f), l = R(0.15f, 0.45f);
+                var c = V(n.x + Mathf.Cos(a) * r, Floor(a, r) + R(0.03f, 0.08f), n.y + Mathf.Sin(a) * r);
+                var d = V(Mathf.Cos(turn) * l, R(-0.02f, 0.03f), Mathf.Sin(turn) * l);
+                _kit.Tube(c - d, c + d, 0.012f, 0.006f, 3, Straw.Shade(R(0.7f, 1.7f)), false);
+            }
 
             for (int i = 0; i < 7; i++) // bones lying about the crater
             {
-                float a = R(0f, 6.28f), r = R(3.6f, 8f);
+                float a = R(0f, 6.28f), r = R(6f, 9f);
                 Vector2 p = n + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
                 _kit.At = MeshKit.Place(p.x, p.y, FallenBaseMap.HeightAt(p.x, p.y) + 0.05f, R(0f, 360f));
                 float l = R(0.25f, 0.5f);

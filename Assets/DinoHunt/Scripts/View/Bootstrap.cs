@@ -149,6 +149,11 @@ namespace DinoHunt.View
         {
             MatchSetupPrefs.Save(setup);
             _walked = true;
+            for (int i = 0; i < setup.Eggs; i++) // where a match would put them, to look at
+            {
+                float angle = i / (float)setup.Eggs * Mathf.PI * 2f;
+                MakeEgg(_arenaRoot, _points.Nest + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (_points.NestRadius * 0.45f));
+            }
             const float PersonEyes = 1.65f * FallenBaseMap.UnitsPerMetre; // both maps are played at the same scale
             FirstPersonWalk.Begin(_camera.GetComponent<Camera>(), _points.BlueBase, _points.Nest, PersonEyes, 0.8f,
                 config.agentSpeed, _points.GroundHeight, captureNow, ReloadScene);
@@ -504,17 +509,22 @@ namespace DinoHunt.View
         {
             var eggsRoot = new GameObject("Eggs").transform;
             foreach (var egg in Simulation.Eggs)
-            {
-                var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                sphere.name = $"Egg_{egg.Id}";
-                sphere.transform.SetParent(eggsRoot, false);
-                sphere.GetComponent<Renderer>().sharedMaterial = GreyboxMaterials.Get(GreyboxMaterials.Egg);
-                Destroy(sphere.GetComponent<Collider>());
+                _eggViews.Add(MakeEgg(eggsRoot, egg.Position));
+        }
 
-                sphere.transform.localScale = Vector3.one * (eggVisualScale * EggSize);
-                sphere.transform.position = OnGround(egg.Position) + Vector3.up * (eggVisualScale * EggSize);
-                _eggViews.Add(sphere.transform);
-            }
+        private Transform MakeEgg(Transform parent, Vector3 position)
+        {
+            var egg = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            egg.name = "Egg";
+            egg.transform.SetParent(parent, false);
+            egg.GetComponent<Renderer>().sharedMaterial = GreyboxMaterials.Get(GreyboxMaterials.Egg);
+            Destroy(egg.GetComponent<Collider>());
+
+            float size = eggVisualScale * EggSize;
+            egg.transform.localScale = OnBase ? new Vector3(0.85f, 1.2f, 0.85f) * size : Vector3.one * size;
+            egg.transform.localRotation = OnBase ? Quaternion.Euler(68f, position.x * 90f + position.z * 40f, 0f) : Quaternion.identity; // lying on its side
+            egg.transform.position = OnGround(position) + Vector3.up * (OnBase ? size * 0.5f : size);
+            return egg.transform;
         }
 
         private SpectatorCamera GetOrCreateCamera()

@@ -1,4 +1,4 @@
-// Grass and jungle: solid blades and leaves (no see-through textures), moved by the wind in the
+// Grass and jungle: solid blades, and leaves cut out by a formula (no textures), moved by the wind in the
 // vertex shader. Vertex colour alpha says how far a point may swing; uv.x is its own rhythm.
 Shader "DinoHunt/BaseFoliage"
 {
@@ -20,7 +20,26 @@ Shader "DinoHunt/BaseFoliage"
             float _FadeStart, _FadeEnd;
         CBUFFER_END
 
-        struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; float2 uv : TEXCOORD0; };
+        struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; float2 uv : TEXCOORD0; float2 card : TEXCOORD1; };
+
+        // Cut leaves out of a card: x runs -1..1 across it, y 0..1 along the twig. y below 0 = a solid shape.
+        // Returns a shade for the leaf, so neighbours differ. Worked out, not sampled: no texture to make or load.
+        half CutLeaves(float2 card, float width)
+        {
+            if (card.y < -0.01) return 1;
+            float x = abs(card.x), rows = 7;
+            float y = card.y * rows - x * 1.5 + (card.x > 0 ? 0.5 : 0);
+            float row = floor(y);
+            float reach = sin(saturate((row + 1.2) / (rows + 0.6)) * 3.1416) * 0.75 + 0.25;
+            float t = x / reach;
+            float leaf = 0.95 * sqrt(saturate(t)) * saturate(1 - t) * 1.25 - abs(frac(y) - 0.5);
+            leaf = min(leaf, min(row + 0.5, rows - row));
+            leaf = max(leaf, (0.03 - x) * 4);
+            // Far off a leaf is smaller than a pixel: close up the gaps instead of letting them glitter.
+            leaf = lerp(leaf, (reach * 0.7 - x) * 0.5, saturate(width * 1.6 - 0.5));
+            clip(leaf);
+            return 0.72 + 0.5 * frac(sin(row * 12.99 + (card.x > 0 ? 4.1 : 0)) * 43.7) + 0.25 * t;
+        }
 
         // uv.y is the height of the point above its root, so a tuft can sink into the ground when far.
         float3 Sway(Attributes v)
@@ -49,10 +68,11 @@ Shader "DinoHunt/BaseFoliage"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 color : COLOR; };
+            struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 color : COLOR; float2 card : TEXCOORD2; };
             V Vert(Attributes v)
             {
                 V o;
+                o.card = v.card;
                 o.positionWS = Sway(v);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
@@ -61,12 +81,13 @@ Shader "DinoHunt/BaseFoliage"
             }
             half4 Frag(V i) : SV_Target
             {
+                half leaf = CutLeaves(i.card, fwidth(i.card.y) * 7);
                 half3 n = normalize(i.normalWS);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 float3 toEye = normalize(_WorldSpaceCameraPos - i.positionWS);
                 half wrap = saturate(abs(dot(n, sun.direction)) * 0.6 + 0.25);
                 half through = pow(saturate(dot(-toEye, sun.direction)), 4) * 1.4; // lit from behind
-                half3 c = i.color.rgb * (SampleSH(half3(n.x, 0.8, n.z)) + sun.color * sun.shadowAttenuation * (wrap * 0.75 + through) * 0.6);
+                half3 c = i.color.rgb * leaf * (SampleSH(half3(n.x, 0.8, n.z)) + sun.color * sun.shadowAttenuation * (wrap * 0.75 + through) * 0.6);
                 return half4(MixHaze(c, i.positionWS), 1);
             }
             ENDHLSL
@@ -80,8 +101,9 @@ Shader "DinoHunt/BaseFoliage"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            float4 Vert(Attributes v) : SV_POSITION { return TransformWorldToHClip(Sway(v)); }
-            half4 Frag() : SV_Target { return 0; }
+            struct C { float4 positionCS : SV_POSITION; float2 card : TEXCOORD0; };
+            C Vert(Attributes v) { C o; o.positionCS = TransformWorldToHClip(Sway(v)); o.card = v.card; return o; }
+            half4 Frag(C i) : SV_Target { CutLeaves(i.card, fwidth(i.card.y) * 7); return 0; }
             ENDHLSL
         }
 
@@ -93,8 +115,9 @@ Shader "DinoHunt/BaseFoliage"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            float4 Vert(Attributes v) : SV_POSITION { return TransformWorldToHClip(Sway(v)); }
-            half Frag(float4 p : SV_POSITION) : SV_Target { return p.z; }
+            struct C { float4 positionCS : SV_POSITION; float2 card : TEXCOORD0; };
+            C Vert(Attributes v) { C o; o.positionCS = TransformWorldToHClip(Sway(v)); o.card = v.card; return o; }
+            half Frag(C i) : SV_Target { CutLeaves(i.card, fwidth(i.card.y) * 7); return i.positionCS.z; }
             ENDHLSL
         }
 
@@ -105,9 +128,9 @@ Shader "DinoHunt/BaseFoliage"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            struct V { float4 positionCS : SV_POSITION; };
-            V Vert(Attributes v) { V o; o.positionCS = TransformWorldToHClip(Sway(v)); return o; }
-            half4 Frag(V i) : SV_Target { return half4(0, 1, 0, 0); } // up, so blades do not darken each other
+            struct C { float4 positionCS : SV_POSITION; float2 card : TEXCOORD0; };
+            C Vert(Attributes v) { C o; o.positionCS = TransformWorldToHClip(Sway(v)); o.card = v.card; return o; }
+            half4 Frag(C i) : SV_Target { CutLeaves(i.card, fwidth(i.card.y) * 7); return half4(0, 1, 0, 0); } // up, so blades do not darken each other
             ENDHLSL
         }
     }

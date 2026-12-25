@@ -20,6 +20,7 @@ namespace DinoHunt.View
                 public readonly List<Vector3> N = new List<Vector3>();
                 public readonly List<Color32> C = new List<Color32>();
                 public readonly List<Vector2> U = new List<Vector2>();
+                public readonly List<Vector2> Card = new List<Vector2>();
                 public readonly List<int> T = new List<int>();
             }
 
@@ -42,7 +43,9 @@ namespace DinoHunt.View
                 if (!_tiles.TryGetValue(key, out _tile)) _tiles[key] = _tile = new Tile();
             }
 
-            private int Point(Vector3 p, Vector3 n, Color c, float sway)
+            private int Point(Vector3 p, Vector3 n, Color c, float sway) => Point(p, n, c, sway, new Vector2(0f, -1f));
+
+            private int Point(Vector3 p, Vector3 n, Color c, float sway, Vector2 card)
             {
                 float above = Mathf.Max(0f, p.y - _root.y);
                 if (_flip) { p.x = FallenBaseMap.Width - p.x; n.x = -n.x; }
@@ -51,6 +54,7 @@ namespace DinoHunt.View
                 c.a = sway;
                 _tile.C.Add(c);
                 _tile.U.Add(new Vector2(_rhythm, above * FallenBaseMap.UnitsPerMetre + 0.4f));
+                _tile.Card.Add(card);
                 return _tile.P.Count - 1;
             }
 
@@ -76,6 +80,24 @@ namespace DinoHunt.View
                 _tile.T.AddRange(new[] { a, b, e, a, e, d });
             }
 
+            /// <summary>A twig with leaves down both sides. The shader cuts them out of this folded, drooping card.</summary>
+            public void Spray(Vector3 stem, Vector3 tip, Vector3 side, float width, Color c, float sway)
+            {
+                Vector3 along = tip - stem, n = Vector3.Cross(side, along).normalized;
+                if (n.y < 0f) n = -n;
+                var at = new int[3, 3];
+                for (int i = 0; i < 3; i++)
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float t = i * 0.5f, u = k - 1f;
+                        Vector3 p = stem + along * t + side * (u * width) + n * (width * (0.35f * (1f - t) * t * 4f - 0.3f * Mathf.Abs(u))) + Vector3.down * (along.magnitude * 0.18f * t * t);
+                        at[i, k] = Point(p, (n + side * u * 0.45f).normalized, c * (0.75f + 0.45f * t), sway * (0.5f + 0.5f * t), new Vector2(u, t));
+                    }
+                for (int i = 0; i < 2; i++)
+                    for (int k = 0; k < 2; k++)
+                        _tile.T.AddRange(new[] { at[i, k], at[i + 1, k], at[i, k + 1], at[i, k + 1], at[i + 1, k], at[i + 1, k + 1] });
+            }
+
             public void Finish(string name, Transform parent, Material material, ShadowCastingMode shadows, float hideBeyond)
             {
                 var root = new GameObject(name).transform;
@@ -89,6 +111,7 @@ namespace DinoHunt.View
                     mesh.SetNormals(t.N);
                     mesh.SetColors(t.C);
                     mesh.SetUVs(0, t.U);
+                    mesh.SetUVs(1, t.Card);
                     mesh.SetTriangles(t.T, 0);
                     mesh.RecalculateBounds();
                     Bounds b = mesh.bounds;
@@ -225,9 +248,9 @@ namespace DinoHunt.View
                 {
                     float a = R(0f, 6.283f), up = R(0.35f, 1f);
                     var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                    Vector3 stem = foot + dir * R(0f, size * 0.35f) + Vector3.up * size * R(0f, 0.55f);
-                    Vector3 tip = stem + (dir * R(0.5f, 1f) + Vector3.up * up) * size * 0.45f;
-                    Both(foot, rhythm, () => leaves.Leaf(stem, tip, Vector3.Cross(dir, Vector3.up), size * R(0.07f, 0.13f), c * R(0.7f, 1.3f), 0.35f));
+                    Vector3 stem = foot + dir * R(0f, size * 0.3f) + Vector3.up * size * R(0f, 0.45f);
+                    Vector3 tip = stem + (dir * R(0.5f, 1f) + Vector3.up * up) * size * 0.5f;
+                    Both(foot, rhythm, () => leaves.Spray(stem, tip, Vector3.Cross(dir, Vector3.up), size * R(0.13f, 0.2f), c * R(0.7f, 1.3f), 0.35f));
                 }
             }
 
@@ -247,9 +270,9 @@ namespace DinoHunt.View
                     for (int m = 0; m < count; m++)
                     {
                         Vector3 d = new Vector3(R(-1f, 1f), R(-0.5f, 1f), R(-1f, 1f)).normalized;
-                        Vector3 stem = centre + Vector3.Scale(d, new Vector3(crown, crown * 0.6f, crown)) * R(0.4f, 0.8f);
-                        Vector3 tip = stem + (d + Vector3.down * 0.35f).normalized * R(0.8f, 1.5f);
-                        Both(foot, rhythm + k * 0.13f, () => leaves.Leaf(stem, tip, Vector3.Cross(d, Vector3.up).normalized, R(0.22f, 0.4f), c * R(0.6f, 1.35f) * (0.7f + 0.5f * Mathf.Max(0f, d.y)), 0.5f));
+                        Vector3 stem = centre + Vector3.Scale(d, new Vector3(crown, crown * 0.6f, crown)) * R(0.25f, 0.8f);
+                        Vector3 tip = stem + (d + Vector3.down * 0.25f).normalized * R(1.3f, 2.3f);
+                        Both(foot, rhythm + k * 0.13f, () => leaves.Spray(stem, tip, Vector3.Cross(d, Vector3.up).normalized, R(0.5f, 0.85f), c * R(0.6f, 1.35f) * (0.7f + 0.5f * Mathf.Max(0f, d.y)), 0.5f));
                     }
                 }
             }
