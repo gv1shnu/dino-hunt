@@ -83,6 +83,9 @@ namespace DinoHunt.View
         private JsonlFileSink _logSink;
         private JsonlFileSink _snapshotSink;
         private MatchNarrator _narrator;
+        private PlayerView _player; // null = nobody plays, only AI
+        private bool _playing;
+        private Vector3[] _agentWas, _raptorWas; // positions one tick ago, to draw smoothly between ticks
 
         private void Awake()
         {
@@ -106,7 +109,8 @@ namespace DinoHunt.View
                 WalkMap(MatchSetupPrefs.Load(), !Application.isEditor && Application.platform != RuntimePlatform.WebGLPlayer);
                 return;
             }
-            MatchSetupScreen.Show(MatchSetupPrefs.Load(), layout.map, StartMatch, ChangeMap, setup => WalkMap(setup, true));
+            MatchSetupScreen.Show(MatchSetupPrefs.Load(), layout.map, MatchSetupPrefs.LoadTeam(), (setup, team) => StartMatch(setup, team), setup => StartMatch(setup),
+                ChangeMap, setup => WalkMap(setup, true));
         }
 
         // "?walk" in the web address or -walk on the command line goes straight into the fallen base on foot,
@@ -147,6 +151,8 @@ namespace DinoHunt.View
             BuildArena();
         }
 
+        private const float PersonEyes = 1.65f * FallenBaseMap.UnitsPerMetre; // both maps are played at the same scale
+
         private void WalkMap(MatchSetup setup, bool captureNow)
         {
             MatchSetupPrefs.Save(setup);
@@ -159,7 +165,6 @@ namespace DinoHunt.View
             if (OnBase)
                 WalkRaptors.Show(raptorModel, RaptorSize, config.raptorSpeed, config.raptorChargeSpeed,
                     new NavMeshPathfinder(NavClearance * 2f, _navAgentType), OnGround);
-            const float PersonEyes = 1.65f * FallenBaseMap.UnitsPerMetre; // both maps are played at the same scale
             FirstPersonWalk.Begin(_camera.GetComponent<Camera>(), _points.BlueBase, _points.Nest, PersonEyes, 0.8f,
                 config.agentSpeed, _points.GroundHeight, captureNow, ReloadScene);
         }
@@ -170,15 +175,23 @@ namespace DinoHunt.View
         private Vector3 OnGround(Vector3 p) => _points.GroundHeight == null ? p : p + Vector3.up * _points.GroundHeight(p);
 
         // The models are drawn several times life size on the random arena, to read from above. The base
-        // is walked at eye level, so there they get their real size: a 1.8 m soldier, a 5 m raptor.
-        private float SoldierSize => OnBase ? 1.8f * FallenBaseMap.UnitsPerMetre / (agentVisualScale * 2f) : 1f;
-        private float RaptorSize => OnBase ? 5f * FallenBaseMap.UnitsPerMetre / RaptorModelLength : 1f;
-        private float EggSize => OnBase ? 0.5f : 1f;
+        // is seen at eye level, and so is any map by a player, so there they get their real size: a 1.8 m soldier, a 5 m raptor.
+        private bool LifeSize => OnBase || _playing;
+        private float SoldierSize => LifeSize ? 1.8f * FallenBaseMap.UnitsPerMetre / (agentVisualScale * 2f) : 1f;
+        private float RaptorSize => LifeSize ? 5f * FallenBaseMap.UnitsPerMetre / RaptorModelLength : 1f;
+        private float EggSize => LifeSize ? 0.5f : 1f;
         private const float RaptorModelLength = 23.4f;
 
-        private void StartMatch(MatchSetup setup)
+        /// <param name="playAs">The team a person joins, or null for a match of AI soldiers only.</param>
+        private void StartMatch(MatchSetup setup, Team? playAs = null)
         {
             MatchSetupPrefs.Save(setup);
+            _playing = playAs.HasValue;
+            if (_playing)
+            {
+                MatchSetupPrefs.SaveTeam(playAs.Value);
+                _points.EyeHeight = PersonEyes; // the random arena looks on from lower down
+            }
             config = setup.ApplyTo(config);
             _camera.HoldView(null);
 
@@ -194,24 +207,27 @@ namespace DinoHunt.View
             _snapshotSink = config.logStateSnapshots ? CreateLogSink(config.seed, "snapshots.csv") : null;
 #endif
             _narrator = new MatchNarrator(config.raptorCount > 0);
+            PlayerBrain brain = _playing ? new PlayerBrain(PlayerBrain.IdFor(playAs.Value, config.teamSize)) : null;
             var eventSink = new MultiSink(_logSink, _narrator); // file log + live radio/commentary
-            Simulation = new Simulation(config, _points, new NavMeshPathfinder(NavClearance * 2f, _navAgentType), new RaycastLineOfSight(), eventSink, _snapshotSink);
+            Simulation = new Simulation(config, _points, new NavMeshPathfinder(NavClearance * 2f, _navAgentType), new RaycastLineOfSight(), eventSink, _snapshotSink, brain);
+            _agentWas = new Vector3[Simulation.Agents.Count];
+            _raptorWas = new Vector3[Simulation.Raptors.Count];
+            RememberPlaces();
             Simulation.ShotFired += OnShotFired;
             if (soldierModel.HasModel || raptorModel.HasModel) EnsureModelLighting();
             SpawnAgentViews();
             SpawnEggViews();
             SpawnRaptorViews();
 
-            _camera.GetComponent<FreeCameraController>().enabled = true;
-
-            var overlay = _camera.gameObject.AddComponent<IntentOverlay>();
-            overlay.Init(_camera.GetComponent<Camera>(), Simulation.Agents, Simulation.Raptors);
-
-            var chatter = _camera.gameObject.AddComponent<ChatterOverlay>();
-            chatter.Init(_narrator);
-
             var scoreboard = _camera.gameObject.AddComponent<ScoreboardOverlay>();
             scoreboard.Init(_narrator);
+            if (_playing)
+            {
+                _player = PlayerView.Begin(_camera.GetComponent<Camera>(), Simulation, brain, _points, _narrator,
+                    playAs == Team.Blue ? blueTeamTint : redTeamTint, r => OnGround(RaptorPlace(r, r.Position)), ReloadScene);
+                _agentViews[brain.AgentId].gameObject.SetActive(false); // seen from inside
+            }
+            else WatchFromAbove();
 
             Simulation.Start();
 
@@ -224,10 +240,35 @@ namespace DinoHunt.View
                 Debug.Log($"[DinoHunt] Training snapshots: {_snapshotSink.Path}");
         }
 
+        private void WatchFromAbove()
+        {
+            _camera.GetComponent<FreeCameraController>().enabled = true;
+
+            var overlay = _camera.gameObject.AddComponent<IntentOverlay>();
+            overlay.Init(_camera.GetComponent<Camera>(), Simulation.Agents, Simulation.Raptors);
+
+            var chatter = _camera.gameObject.AddComponent<ChatterOverlay>();
+            chatter.Init(_narrator);
+        }
+
         private void FixedUpdate()
         {
-            Simulation?.Step();
+            if (Simulation == null) return;
+            _player?.BeforeStep();
+            RememberPlaces();
+            Simulation.Step();
+            _player?.AfterStep();
         }
+
+        private void RememberPlaces()
+        {
+            for (int i = 0; i < _agentWas.Length; i++) _agentWas[i] = Simulation.Agents[i].Position;
+            for (int i = 0; i < _raptorWas.Length; i++) _raptorWas[i] = Simulation.Raptors[i].Position;
+        }
+
+        /// <summary>A raptor is drawn no closer than its own length allows, or its head would be inside the player's.</summary>
+        private Vector3 RaptorPlace(Raptor raptor, Vector3 at) =>
+            _player != null && _player.Alive ? HitZones.RaptorPlace(at, _player.Place) : at;
 
         private void Update()
         {
@@ -242,13 +283,13 @@ namespace DinoHunt.View
                 var agent = agents[i];
                 if (!agent.IsAlive)
                 {
-                    // Remove the body from the game on death.
-                    Destroy(view.gameObject);
+                    bool falls = _agentModels[i] != null && _agentModels[i].Die();
+                    Destroy(view.gameObject, falls ? BodyStays : 0f);
                     _agentViews[i] = null;
                     continue;
                 }
 
-                view.position = OnGround(agent.Position);
+                view.position = OnGround(Vector3.Lerp(_agentWas[i], agent.Position, PlayerView.Blend));
                 if (agent.Facing.sqrMagnitude > 1e-6f)
                     view.rotation = Quaternion.LookRotation(agent.Facing);
 
@@ -332,9 +373,10 @@ namespace DinoHunt.View
 
                 // Face the direction of travel while walking a path around cover (sim Facing points
                 // at the prey, which would make the model slide sideways round corners).
-                Vector3 ground = OnGround(raptor.Position);
+                Vector3 ground = OnGround(RaptorPlace(raptor, Vector3.Lerp(_raptorWas[i], raptor.Position, PlayerView.Blend)));
                 Vector3 step = ground - view.position; step.y = 0f;
-                Vector3 look = step.sqrMagnitude > 1e-4f ? step : raptor.Facing;
+                bool atPlayer = _player != null && raptor.Committed && raptor.Target == Simulation.Player;
+                Vector3 look = step.sqrMagnitude > 1e-4f && !atPlayer ? step : raptor.Facing;
                 view.position = ground;
                 if (look.sqrMagnitude > 1e-6f)
                     view.rotation = Quaternion.Slerp(view.rotation, Quaternion.LookRotation(look), 1f - Mathf.Exp(-10f * Time.deltaTime));
@@ -368,11 +410,15 @@ namespace DinoHunt.View
                         _eggViews[i] = null;
                         break;
                     case EggState.Carried:
-                        // Float above the carrier's capsule.
-                        view.position = OnGround(egg.Carrier.Position) + Vector3.up * (agentVisualScale * 2f * SoldierSize + eggVisualScale * EggSize);
+                        view.gameObject.SetActive(egg.Carrier != Simulation.Player); // the player sees it under the own arm
+                        if (LifeSize) // held before the chest
+                            view.position = OnGround(egg.Carrier.Position) + egg.Carrier.Facing * 0.75f + Vector3.up * 1.9f;
+                        else
+                            view.position = OnGround(egg.Carrier.Position) + Vector3.up * (agentVisualScale * 2f * SoldierSize + eggVisualScale * EggSize);
                         break;
                     default: // InNest or Dropped
-                        view.position = OnGround(egg.Position) + Vector3.up * (eggVisualScale * EggSize * 0.6f + (OnBase ? 0f : eggVisualScale * 0.4f));
+                        view.gameObject.SetActive(true);
+                        view.position = OnGround(egg.Position) + Vector3.up * (eggVisualScale * EggSize * 0.6f + (LifeSize ? 0f : eggVisualScale * 0.4f));
                         break;
                 }
             }
@@ -534,9 +580,9 @@ namespace DinoHunt.View
             Destroy(egg.GetComponent<Collider>());
 
             float size = eggVisualScale * EggSize;
-            egg.transform.localScale = OnBase ? new Vector3(0.85f, 1.2f, 0.85f) * size : Vector3.one * size;
-            egg.transform.localRotation = OnBase ? Quaternion.Euler(68f, position.x * 90f + position.z * 40f, 0f) : Quaternion.identity; // lying on its side
-            egg.transform.position = OnGround(position) + Vector3.up * (OnBase ? size * 0.5f : size);
+            egg.transform.localScale = LifeSize ? new Vector3(0.85f, 1.2f, 0.85f) * size : Vector3.one * size;
+            egg.transform.localRotation = LifeSize ? Quaternion.Euler(68f, position.x * 90f + position.z * 40f, 0f) : Quaternion.identity; // lying on its side
+            egg.transform.position = OnGround(position) + Vector3.up * (LifeSize ? size * 0.5f : size);
             return egg.transform;
         }
 

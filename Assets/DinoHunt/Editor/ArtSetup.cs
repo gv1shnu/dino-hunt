@@ -42,6 +42,9 @@ namespace DinoHunt.Editor
                  idle: "Idle", move: "Run_Gun", action: "Idle_Shoot",
                  targetHeight: agentScale * 2f, targetLength: 0f, moveClipSpeed: 20f, tintFilter: "Character_Main");
 
+            var moves = AssetDatabase.LoadAllAssetsAtPath(SoldierPath).OfType<AnimationClip>().ToArray();
+            so.FindProperty("soldierModel").FindPropertyRelative("death").objectReferenceValue = FindClip(moves, "Death");
+
             // Raptors are long rather than tall: match their nose-to-tail length to ~2.2x the capsule scale.
             float length = raptorScale * 2.2f;
             SerializedProperty raptor = so.FindProperty("raptorModel");

@@ -309,7 +309,7 @@ MonoBehaviour:
     stalk: {fileID: 0}
     trot: {fileID: 0}
     lunge: {fileID: 0}
-    death: {fileID: 0}
+    death: {fileID: -8175521401291365344, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
     actionFrom: 0
     lungeFrom: 0
     lungeTo: 0

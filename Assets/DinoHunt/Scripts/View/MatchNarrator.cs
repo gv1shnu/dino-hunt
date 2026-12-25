@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using DinoHunt.Batch;
 using DinoHunt.Logging;
+using DinoHunt.Sim;
 
 namespace DinoHunt.View
 {
@@ -17,6 +19,9 @@ namespace DinoHunt.View
         public readonly List<string> BlueRadio = new List<string>();
         public readonly List<string> RedRadio = new List<string>();
         public readonly List<string> Commentary = new List<string>();
+
+        /// <summary>A line just went out on a team's radio. Whoever shows it must show it to that team only.</summary>
+        public event Action<Team, string> Said;
 
         public int BlueEggs { get; private set; }
         public int RedEggs { get; private set; }
@@ -224,10 +229,11 @@ namespace DinoHunt.View
             else Say(BlueRadio, message);
         }
 
-        private static void Say(List<string> buffer, string message)
+        private void Say(List<string> buffer, string message)
         {
             if (buffer.Count > 0 && buffer[buffer.Count - 1] == message) return; // collapse consecutive duplicates
             buffer.Add(message);
+            if (buffer != Commentary) Said?.Invoke(buffer == BlueRadio ? Team.Blue : Team.Red, message);
             if (buffer.Count > MaxLines) buffer.RemoveAt(0);
         }
 

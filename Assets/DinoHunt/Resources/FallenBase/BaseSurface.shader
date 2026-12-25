@@ -7,6 +7,8 @@ Shader "DinoHunt/BaseSurface"
         [NoScaleOffset] _NoiseTex ("Noise (broad, grain, cracks, streaks)", 2D) = "gray" {}
         [NoScaleOffset] _SlopeTex ("Slopes of broad and grain", 2D) = "gray" {}
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
+        [HideInInspector] _Carried ("Carried", Float) = 0
+        [HideInInspector] _Sky ("Sky", Float) = 1
     }
     SubShader
     {
@@ -17,6 +19,8 @@ Shader "DinoHunt/BaseSurface"
         #include "BaseCommon.hlsl"
         CBUFFER_START(UnityPerMaterial)
             float4 _NoiseTex_ST;
+            float _Carried; // 1 = held in front of the camera: the grain stays with the thing instead of the world
+            float _Sky;     // for a carried thing, how much daylight there is where it is now
         CBUFFER_END
         ENDHLSL
 
@@ -56,6 +60,8 @@ Shader "DinoHunt/BaseSurface"
                 float3 normalWS : TEXCOORD1;
                 half4 color : COLOR;
                 float4 uvSurface : TEXCOORD2;
+                float3 place : TEXCOORD3;  // where the grain is taken from, and which way the face points there
+                float3 faces : TEXCOORD4;
             };
 
             Varyings Vert(Attributes v)
@@ -65,6 +71,9 @@ Shader "DinoHunt/BaseSurface"
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
+                o.color.a *= lerp(1, _Sky, _Carried);
+                o.place = lerp(o.positionWS, v.positionOS.xyz, _Carried);
+                o.faces = lerp(o.normalWS, v.normalOS, _Carried);
                 o.uvSurface = float4(v.uv, v.surface);
                 return o;
             }
@@ -82,8 +91,8 @@ Shader "DinoHunt/BaseSurface"
             half4 Frag(Varyings i, half face : VFACE) : SV_Target
             {
                 float3 n = normalize(i.normalWS) * (face >= 0 ? 1 : -1);
-                float3 p = i.positionWS * 0.5; // metres
-                float3 a = abs(n);
+                float3 p = i.place * 0.5; // metres
+                float3 a = abs(i.faces);
                 float2 plane = a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy;
                 float2 uv = i.uvSurface.xy;
                 int kind = (int)round(i.uvSurface.z);
@@ -158,7 +167,7 @@ Shader "DinoHunt/BaseSurface"
                 }
 
                 float far = saturate(1 - distance(i.positionWS, _WorldSpaceCameraPos) / 110.0);
-                n = Bump(n, p, height, far);
+                n = Bump(n, i.positionWS * 0.5, height, far);
                 half4 s1 = SAMPLE_TEXTURE2D(_SlopeTex, sampler_SlopeTex, plane * 0.31 + 0.37), s2 = SAMPLE_TEXTURE2D(_SlopeTex, sampler_SlopeTex, plane * 1.7);
                 float2 slope = ((s1.rg - 0.5) * 1.1 + (s2.ba - 0.5) * 0.9) * rough * lerp(0.25, 1, far);
                 float3 lift = a.y > a.x && a.y > a.z ? float3(slope.x, 0, slope.y) : a.x > a.z ? float3(0, slope.y, slope.x) : float3(slope, 0);

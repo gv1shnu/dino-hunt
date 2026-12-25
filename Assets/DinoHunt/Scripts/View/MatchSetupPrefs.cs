@@ -1,5 +1,6 @@
 using DinoHunt.Arena;
 using DinoHunt.Core;
+using DinoHunt.Sim;
 using UnityEngine;
 
 namespace DinoHunt.View
@@ -14,6 +15,8 @@ namespace DinoHunt.View
         public const string EggsKey = "DinoHunt.Setup.Eggs";
         public const string RaptorsKey = "DinoHunt.Setup.Raptors";
 
+        public const string TeamKey = "DinoHunt.Setup.Team";
+
         /// <summary>A new key: choices saved before the fallen base became the usual map no longer count.</summary>
         public const string MapKey = "DinoHunt.Setup.MapChoice";
 
@@ -23,6 +26,15 @@ namespace DinoHunt.View
         public static void SaveMap(ArenaMap map)
         {
             PlayerPrefs.SetInt(MapKey, (int)map);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>The side the player fights on.</summary>
+        public static Team LoadTeam() => PlayerPrefs.GetInt(TeamKey, 0) == 1 ? Team.Red : Team.Blue;
+
+        public static void SaveTeam(Team team)
+        {
+            PlayerPrefs.SetInt(TeamKey, team == Team.Red ? 1 : 0);
             PlayerPrefs.Save();
         }
 
