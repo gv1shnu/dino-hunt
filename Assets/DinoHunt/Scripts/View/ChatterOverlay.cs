@@ -58,6 +58,9 @@ namespace DinoHunt.View
             DrawPanel(new Rect(sw - w - m, m, w, h), "RED RADIO", _narrator.RedRadio, _redStyle,
                 new Color(0.32f, 0.16f, 0.16f, 0.55f), ref _redLastSeen, ref _redAnimStart);
 
+            // The scoreboard says how it ended, and the way back to setup sits where this panel was.
+            if (_narrator.MatchOver) return;
+
             float cw = 460f, ch = 95f;
             DrawPanel(new Rect((sw - cw) * 0.5f, sh - ch - m, cw, ch), "COMMENTARY", _narrator.Commentary,
                 _commentaryStyle, new Color(0.12f, 0.12f, 0.10f, 0.6f), ref _commentaryLastSeen, ref _commentaryAnimStart);

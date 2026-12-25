@@ -3,7 +3,8 @@
     "rootNamespace": "DinoHunt",
     "references": [
         "Unity.AI.Navigation",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

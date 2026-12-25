@@ -40,6 +40,10 @@ namespace DinoHunt.View
         private int _writeCount;
         private int _lastRaptorChatterAt = -1000;
 
+        private readonly bool _raptorsInMatch;
+
+        public MatchNarrator(bool raptorsInMatch = true) => _raptorsInMatch = raptorsInMatch;
+
         public void Write(string line)
         {
             string type = Field(line, "type");
@@ -54,7 +58,9 @@ namespace DinoHunt.View
             switch (type)
             {
                 case "match_start":
-                    Say(Commentary, "The teams move out. Eggs in the nest, raptor on the prowl.");
+                    Say(Commentary, _raptorsInMatch
+                        ? "The teams move out. Eggs in the nest, raptor on the prowl."
+                        : "The teams move out. Eggs in the nest, and no raptors to guard them.");
                     break;
 
                 case "egg_pickup":

@@ -63,7 +63,8 @@ namespace DinoHunt.View
             EnsureStyles();
             GuiScale.Apply();
 
-            const float w = 720f, h = 420f;
+            const float w = 720f, rowHeight = 19f;
+            float h = Mathf.Max(420f, 150f + r.Agents.Count * rowHeight); // grows for bigger teams
             var panel = new Rect((GuiScale.Width - w) * 0.5f, (GuiScale.Height - h) * 0.5f, w, h);
 
             var prev = GUI.color;
@@ -108,7 +109,7 @@ namespace DinoHunt.View
                         a.EggsDelivered.ToString(), a.EggsStolen.ToString(), a.Kills.ToString(),
                         a.DeathByEnemy.ToString(), a.DeathByRaptor.ToString(),
                         a.RaptorsDowned.ToString(), $"{a.DeliveryRate:P0}", _row);
-                y += 19f;
+                y += rowHeight;
             }
 
             GUI.Label(new Rect(panel.x, panel.y + h - 28f, w, 18f),
