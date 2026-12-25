@@ -77,6 +77,8 @@ namespace DinoHunt.View
         private readonly List<UnitModel> _raptorModels = new List<UnitModel>();
         private readonly List<float> _lastAgentCooldown = new List<float>();
         private readonly List<float> _lastRaptorCooldown = new List<float>();
+        private readonly List<bool> _raptorLeapt = new List<bool>();
+        private const float LeapDistance = 9f, BodyStays = 8f; // units, seconds
         private static readonly Quaternion ReloadTilt = Quaternion.Euler(-78f, 0f, 0f); // gun raised while reloading
         private JsonlFileSink _logSink;
         private JsonlFileSink _snapshotSink;
@@ -319,7 +321,8 @@ namespace DinoHunt.View
                 var raptor = raptors[i];
                 if (!raptor.IsAlive)
                 {
-                    Destroy(view.gameObject);
+                    bool falls = _raptorModels[i] != null && _raptorModels[i].Die();
+                    Destroy(view.gameObject, falls ? BodyStays : 0f);
                     _raptorViews[i] = null;
                     continue;
                 }
@@ -337,6 +340,12 @@ namespace DinoHunt.View
                 float cd = raptor.AttackCooldown;
                 if (cd > _lastRaptorCooldown[i] + 1e-4f) _raptorModels[i]?.TriggerAction();
                 _lastRaptorCooldown[i] = cd;
+
+                // The leap that ends a charge, once for each charge.
+                bool leaping = raptor.Committed && raptor.Target != null &&
+                               (raptor.Target.Position - raptor.Position).sqrMagnitude < LeapDistance * LeapDistance;
+                if (leaping && !_raptorLeapt[i]) _raptorModels[i]?.TriggerLunge();
+                _raptorLeapt[i] = raptor.Committed && (_raptorLeapt[i] || leaping);
             }
         }
 
@@ -488,6 +497,7 @@ namespace DinoHunt.View
                 root.rotation = Quaternion.LookRotation(raptor.Facing);
                 _raptorViews.Add(root);
                 _lastRaptorCooldown.Add(raptor.AttackCooldown);
+                _raptorLeapt.Add(false);
 
                 if (raptorModel.HasModel)
                 {

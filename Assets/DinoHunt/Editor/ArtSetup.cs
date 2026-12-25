@@ -7,15 +7,27 @@ using UnityEngine;
 namespace DinoHunt.Editor
 {
     /// <summary>
-    /// One-click wiring of the imported Quaternius models (CC0, via poly.pizza) into the Arena
-    /// scene's Bootstrap: picks the clips by name and auto-scales each model so it occupies roughly
-    /// the same footprint as the greybox capsule it replaces. Re-runnable after re-importing art.
+    /// One-click wiring of the models into the Arena scene's Bootstrap: picks the clips by name and
+    /// auto-scales each model so it occupies roughly the same footprint as the greybox capsule it
+    /// replaces. Re-runnable after re-importing art.
+    /// Our own raptor goes in as <see cref="OwnRaptorPath"/> with Raptor.png beside it; once that file has
+    /// every clip it takes the place of the borrowed Quaternius one (CC0, via poly.pizza).
     /// </summary>
     public static class ArtSetup
     {
         private const string ScenePath = "Assets/DinoHunt/Scenes/Arena.unity";
         private const string SoldierPath = "Assets/DinoHunt/Art/Character_Soldier.glb";
         private const string RaptorPath = "Assets/DinoHunt/Art/Velociraptor.glb";
+
+        public const string OwnRaptorPath = "Assets/DinoHunt/Art/Raptor/Raptor.fbx";
+        private const string OwnRaptorTexture = "Assets/DinoHunt/Art/Raptor/Raptor.png";
+        private const string OwnRaptorNormals = "Assets/DinoHunt/Art/Raptor/Raptor_Normal.png"; // optional
+        private const string OwnRaptorMaterial = "Assets/DinoHunt/Art/Raptor/Raptor.mat";
+        private static readonly string[] OwnRaptorClips = { "Idle", "Stalk", "Run", "Bite", "Lunge", "Death" };
+
+        // Ground the feet cover at normal playback, in metres a second on a raptor 5 m long. These are also
+        // the speeds raptors stalk and charge at.
+        private const float RaptorLengthMetres = 5f, OwnStalkSpeed = 4f, OwnRunSpeed = 11f;
 
         [MenuItem("DinoHunt/Setup Art Models")]
         public static void Run()
@@ -38,9 +50,24 @@ namespace DinoHunt.Editor
                  targetHeight: agentScale * 2f, targetLength: 0f, moveClipSpeed: 20f, tintFilter: "Character_Main");
 
             // Raptors are long rather than tall: match their nose-to-tail length to ~2.2x the capsule scale.
-            Fill(so.FindProperty("raptorModel"), RaptorPath,
-                 idle: "Velociraptor_Idle", move: "Velociraptor_Run", action: "Velociraptor_Attack",
-                 targetHeight: 0f, targetLength: raptorScale * 2.2f, moveClipSpeed: 30f, tintFilter: "");
+            float length = raptorScale * 2.2f;
+            SerializedProperty raptor = so.FindProperty("raptorModel");
+            if (OwnRaptorReady())
+            {
+                float perMetre = length / RaptorLengthMetres;
+                Fill(raptor, OwnRaptorPath, idle: "Idle", move: "Run", action: "Bite",
+                     targetHeight: 0f, targetLength: length, moveClipSpeed: OwnRunSpeed * perMetre, tintFilter: "");
+                FillExtras(raptor, OwnRaptorPath, "Stalk", OwnStalkSpeed * perMetre, "Lunge", "Death");
+                raptor.FindPropertyRelative("material").objectReferenceValue = MakeRaptorMaterial();
+            }
+            else
+            {
+                Fill(raptor, RaptorPath,
+                     idle: "Velociraptor_Idle", move: "Velociraptor_Run", action: "Velociraptor_Attack",
+                     targetHeight: 0f, targetLength: length, moveClipSpeed: 30f, tintFilter: "");
+                FillExtras(raptor, RaptorPath, "Velociraptor_Walk", 14f, null, "Velociraptor_Death");
+                raptor.FindPropertyRelative("material").objectReferenceValue = null;
+            }
 
             // The soldier FBX bundles every weapon in the kit on its hand bone; keep only the AK.
             SetStrings(so.FindProperty("soldierModel").FindPropertyRelative("hideNodes"),
@@ -51,6 +78,44 @@ namespace DinoHunt.Editor
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             Debug.Log("[DinoHunt] Art models wired into Bootstrap.");
+        }
+
+        /// <summary>True once our raptor is there with all its clips. Says what is missing otherwise.</summary>
+        private static bool OwnRaptorReady()
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(OwnRaptorPath) == null) return false;
+            var clips = AssetDatabase.LoadAllAssetsAtPath(OwnRaptorPath).OfType<AnimationClip>().ToArray();
+            string[] missing = OwnRaptorClips.Where(n => FindClip(clips, n) == null).ToArray();
+            if (missing.Length == 0) return true;
+            Debug.LogError($"[DinoHunt] {OwnRaptorPath} lacks {string.Join(", ", missing)}; keeping the old raptor.");
+            return false;
+        }
+
+        private static void FillExtras(SerializedProperty slot, string path, string stalk, float stalkSpeed, string lunge, string death)
+        {
+            var clips = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().ToArray();
+            slot.FindPropertyRelative("stalk").objectReferenceValue = FindClip(clips, stalk);
+            slot.FindPropertyRelative("stalkClipSpeed").floatValue = stalkSpeed;
+            slot.FindPropertyRelative("lunge").objectReferenceValue = lunge == null ? null : FindClip(clips, lunge);
+            slot.FindPropertyRelative("death").objectReferenceValue = FindClip(clips, death);
+        }
+
+        private static Material MakeRaptorMaterial()
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(OwnRaptorMaterial);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, OwnRaptorMaterial);
+            }
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(OwnRaptorTexture));
+            m.SetFloat("_Smoothness", 0.35f);
+            var normals = AssetDatabase.LoadAssetAtPath<Texture2D>(OwnRaptorNormals);
+            m.SetTexture("_BumpMap", normals);
+            if (normals != null) m.EnableKeyword("_NORMALMAP"); else m.DisableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(m);
+            AssetDatabase.SaveAssets();
+            return m;
         }
 
         private static void Fill(SerializedProperty slot, string path, string idle, string move, string action,
@@ -109,6 +174,43 @@ namespace DinoHunt.Editor
             {
                 Object.DestroyImmediate(go);
             }
+        }
+    }
+
+    /// <summary>Imports our raptor the way the game needs it, so nothing has to be set by hand.</summary>
+    public sealed class RaptorImport : AssetPostprocessor
+    {
+        private const string Folder = "Assets/DinoHunt/Art/Raptor/";
+
+        private void OnPreprocessModel()
+        {
+            if (assetPath != ArtSetup.OwnRaptorPath) return;
+            var importer = (ModelImporter)assetImporter;
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.materialImportMode = ModelImporterMaterialImportMode.None;
+            importer.importCameras = importer.importLights = false;
+        }
+
+        private void OnPreprocessAnimation()
+        {
+            if (assetPath != ArtSetup.OwnRaptorPath) return;
+            var importer = (ModelImporter)assetImporter;
+            ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
+            foreach (ModelImporterClipAnimation clip in clips)
+            {
+                clip.name = clip.name.Substring(clip.name.LastIndexOf('|') + 1);
+                clip.loopTime = clip.name == "Idle" || clip.name == "Stalk" || clip.name == "Run";
+            }
+            importer.clipAnimations = clips;
+        }
+
+        private void OnPreprocessTexture()
+        {
+            if (!assetPath.StartsWith(Folder)) return;
+            var importer = (TextureImporter)assetImporter;
+            if (assetPath.EndsWith("_Normal.png")) importer.textureType = TextureImporterType.NormalMap;
+            importer.maxTextureSize = 2048;
         }
     }
 }

@@ -21,6 +21,9 @@ namespace DinoHunt.View
         [Tooltip("Extra yaw (degrees) for models whose forward isn't +Z.")]
         public float yawOffset;
 
+        [Tooltip("Material for the whole model. Empty = the ones it came with.")]
+        public Material material;
+
         [Tooltip("Looping idle clip.")]
         public AnimationClip idle;
 
@@ -29,6 +32,18 @@ namespace DinoHunt.View
 
         [Tooltip("One-shot action clip (raptor bite / soldier shoot). Optional.")]
         public AnimationClip action;
+
+        [Tooltip("Looping slow, low walk, used below running speed. Optional: without it the move clip covers every speed.")]
+        public AnimationClip stalk;
+
+        [Tooltip("One-shot leap at the end of a charge. Optional.")]
+        public AnimationClip lunge;
+
+        [Tooltip("One-shot fall; the last pose is held. Optional: without it the dead vanish at once.")]
+        public AnimationClip death;
+
+        [Tooltip("World speed (units/s) at which the stalk clip plays at 1x.")]
+        public float stalkClipSpeed = 3f;
 
         [Tooltip("World speed (units/s) at which the move clip plays at 1x. Faster/slower movement speeds the clip up/down.")]
         public float moveClipSpeed = 6f;
@@ -44,21 +59,24 @@ namespace DinoHunt.View
 
     /// <summary>
     /// Runtime driver for an instantiated art model: strips physics, applies a team tint, and blends
-    /// idle/move/action clips with a tiny PlayableGraph (no AnimatorController asset needed).
+    /// idle, stalk and move by speed, with one-shots (action, lunge, death) on top, in a tiny
+    /// PlayableGraph (no AnimatorController asset needed).
     /// Pure presentation — reads positions the view already has and never touches the Simulation.
     /// </summary>
     public sealed class UnitModel : MonoBehaviour
     {
-        private const float BlendRate = 8f;
+        private const float BlendRate = 8f, Ease = 0.12f;
         private static readonly int GltfBaseColor = Shader.PropertyToID("baseColorFactor");
 
         private UnitModelSlot _slot;
-        private float _clipSpeed;
+        private float _clipSpeed, _stalkSpeed;
         private PlayableGraph _graph;
         private AnimationMixerPlayable _mixer;
-        private AnimationClipPlayable _idle, _move, _action;
+        private AnimationClipPlayable _idle, _move, _stalk;
+        private readonly AnimationClipPlayable[] _once = new AnimationClipPlayable[3]; // action, lunge, death
+        private int _playing = -1;
+        private float _playingTime, _playingWeight;
         private float _moveWeight;
-        private float _actionTimeLeft;
         private Vector3 _lastPos;
         private float _speed;
 
@@ -79,10 +97,19 @@ namespace DinoHunt.View
                 foreach (var t in go.GetComponentsInChildren<Transform>(true))
                     if (Array.IndexOf(slot.hideNodes, t.name) >= 0) t.gameObject.SetActive(false);
 
+            if (slot.material != null)
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                {
+                    var all = new Material[r.sharedMaterials.Length];
+                    Array.Fill(all, slot.material);
+                    r.sharedMaterials = all;
+                }
+
             if (tint.HasValue) ApplyTint(go, tint.Value, slot.tintMaterialFilter);
 
             var model = go.AddComponent<UnitModel>();
             model._clipSpeed = slot.moveClipSpeed * size; // smaller legs cover less ground per stride
+            model._stalkSpeed = slot.stalkClipSpeed * size;
             model.Init(slot);
             return model;
         }
@@ -129,10 +156,13 @@ namespace DinoHunt.View
 
             _graph = PlayableGraph.Create($"{name}_Anim");
             _graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-            _mixer = AnimationMixerPlayable.Create(_graph, 3);
+            _mixer = AnimationMixerPlayable.Create(_graph, 6);
             _idle = Connect(slot.idle, 0, 1f);
             _move = Connect(slot.move, 1, 0f);
-            _action = Connect(slot.action, 2, 0f);
+            _stalk = Connect(slot.stalk, 2, 0f);
+            _once[0] = Connect(slot.action, 3, 0f);
+            _once[1] = Connect(slot.lunge, 4, 0f);
+            _once[2] = Connect(slot.death, 5, 0f);
 
             var output = AnimationPlayableOutput.Create(_graph, "Anim", animator);
             output.SetSourcePlayable(_mixer);
@@ -152,11 +182,26 @@ namespace DinoHunt.View
         }
 
         /// <summary>Play the one-shot action clip (bite/shoot) over the locomotion blend.</summary>
-        public void TriggerAction()
+        public void TriggerAction() => PlayOnce(0);
+
+        /// <summary>Leap at the prey. Nothing happens for a model without that clip.</summary>
+        public void TriggerLunge() => PlayOnce(1);
+
+        /// <summary>Fall and stay down. False when the model has no such clip, so the caller can remove it instead.</summary>
+        public bool Die()
         {
-            if (!_action.IsValid()) return;
-            _action.SetTime(0);
-            _actionTimeLeft = _slot.action.length;
+            if (!_once[2].IsValid()) return false;
+            PlayOnce(2);
+            return true;
+        }
+
+        private void PlayOnce(int clip)
+        {
+            if (!_once[clip].IsValid() || _playing == 2) return;
+            if (_playing >= 0) _mixer.SetInputWeight(3 + _playing, 0f);
+            _playing = clip;
+            _playingTime = 0f;
+            _once[clip].SetTime(0);
         }
 
         private void LateUpdate()
@@ -172,26 +217,38 @@ namespace DinoHunt.View
             }
             _lastPos = transform.position;
 
-            float targetMove = _move.IsValid() ? Mathf.Clamp01(_speed / (_clipSpeed * 0.3f)) : 0f;
+            float slowest = _stalk.IsValid() ? _stalkSpeed : _clipSpeed;
+            float targetMove = _move.IsValid() ? Mathf.Clamp01(_speed / (slowest * 0.3f)) : 0f;
             if (!_idle.IsValid()) targetMove = 1f;
             _moveWeight = Mathf.MoveTowards(_moveWeight, targetMove, dt * BlendRate * 0.5f);
-            if (_move.IsValid())
-                _move.SetSpeed(Mathf.Clamp(_speed / Mathf.Max(0.01f, _clipSpeed), 0.5f, 2f));
+            float run = _stalk.IsValid() ? Mathf.InverseLerp(_stalkSpeed * 1.25f, Mathf.Lerp(_stalkSpeed, _clipSpeed, 0.6f), _speed) : 1f;
+            if (_move.IsValid()) _move.SetSpeed(StrideRate(_clipSpeed));
+            if (_stalk.IsValid()) _stalk.SetSpeed(StrideRate(_stalkSpeed));
 
-            float actionWeight = 0f;
-            if (_actionTimeLeft > 0f)
+            if (_playing >= 0)
             {
-                _actionTimeLeft -= dt;
-                // Ease in/out over a short window so the action doesn't pop.
-                float len = _slot.action.length;
-                actionWeight = Mathf.Clamp01(Mathf.Min(len - _actionTimeLeft, _actionTimeLeft) / 0.12f);
+                _playingTime += dt;
+                float length = _once[_playing].GetAnimationClip().length;
+                // Ease in/out over a short window so a one-shot doesn't pop. The dead hold their last pose.
+                float left = _playing == 2 ? Ease : length - _playingTime;
+                _playingWeight = Mathf.Clamp01(Mathf.Min(_playingTime, left) / Ease);
+                if (_playing == 2 && _playingTime >= length)
+                {
+                    _once[2].SetTime(length - 0.001f);
+                    _once[2].SetSpeed(0);
+                }
+                _mixer.SetInputWeight(3 + _playing, _playingWeight);
+                if (left <= 0f) _playing = -1;
             }
 
-            float loco = 1f - actionWeight;
+            float loco = 1f - (_playing >= 0 ? _playingWeight : 0f);
             _mixer.SetInputWeight(0, loco * (1f - _moveWeight));
-            _mixer.SetInputWeight(1, loco * _moveWeight);
-            _mixer.SetInputWeight(2, actionWeight);
+            _mixer.SetInputWeight(1, loco * _moveWeight * run);
+            _mixer.SetInputWeight(2, loco * _moveWeight * (1f - run));
         }
+
+        /// <summary>How fast to play a walking clip so the feet keep up with the ground.</summary>
+        private float StrideRate(float clipSpeed) => Mathf.Clamp(_speed / Mathf.Max(0.01f, clipSpeed), 0.5f, 2f);
 
         private void OnDestroy()
         {
