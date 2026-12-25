@@ -210,11 +210,41 @@ namespace DinoHunt.Core
 
         private void SpawnRaptors()
         {
+            if (_points.RaptorHides.Length > 0)
+            {
+                SpawnRaptorsInHiding();
+                return;
+            }
+
             for (int i = 0; i < Config.raptorCount; i++)
             {
                 float ang = Config.raptorCount <= 1 ? 0f : (i / (float)Config.raptorCount) * Mathf.PI * 2f;
                 Vector3 spawn = _points.Nest + new Vector3(Mathf.Cos(ang) * _points.NestRadius, 0f, Mathf.Sin(ang) * _points.NestRadius);
                 _raptors.Add(new Raptor(i, spawn, Config.raptorHealth, Rng.Fork()));
+            }
+        }
+
+        /// <summary>
+        /// Each raptor picks a free lair with its own RNG, so where they wait changes every match and
+        /// an odd raptor out never favours the same team. Lairs are shared only once all are taken.
+        /// </summary>
+        private void SpawnRaptorsInHiding()
+        {
+            var free = new List<int>();
+            for (int i = 0; i < Config.raptorCount; i++)
+            {
+                if (free.Count == 0)
+                    for (int h = 0; h < _points.RaptorHides.Length; h++) free.Add(h);
+
+                var raptor = new Raptor(i, Vector3.zero, Config.raptorHealth, Rng.Fork());
+                int pick = raptor.Rng.NextInt(0, free.Count);
+                raptor.HideIndex = free[pick];
+                free.RemoveAt(pick);
+
+                RaptorHide hide = _points.RaptorHides[raptor.HideIndex];
+                raptor.Position = hide.Position;
+                raptor.Facing = hide.Facing;
+                _raptors.Add(raptor);
             }
         }
 
@@ -577,7 +607,24 @@ namespace DinoHunt.Core
                 return;
             }
 
-            // No prey: return to the nest, then idle.
+            // No prey: slip back behind cover and lie in wait.
+            if (r.HideIndex >= 0)
+            {
+                RaptorHide hide = _points.RaptorHides[r.HideIndex];
+                if ((r.Position - hide.Position).sqrMagnitude > 0.25f) // half a unit: a NavMesh path can end just short
+                {
+                    r.State = RaptorState.Returning;
+                    MoveRaptor(r, hide.Position);
+                }
+                else
+                {
+                    r.State = RaptorState.Idle;
+                    r.Facing = hide.Facing;
+                }
+                return;
+            }
+
+            // An arena without cover: return to the nest, then idle.
             float distNest = Vector3.Distance(r.Position, _points.Nest);
             if (distNest > _points.NestRadius)
             {
@@ -613,6 +660,9 @@ namespace DinoHunt.Core
             claimant.ApproachAngle = sharing * spread + jitter;
 
             claimant.Committed = false;
+            claimant.StalkIndex = -1;
+            claimant.HuntStartTime = Clock.Time;
+            claimant.NextStalkCheck = Clock.Time;
             claimant.CommitTime = Clock.Time + Config.packCommitDelay
                                 + claimant.Rng.NextFloat(-Config.packCommitJitter, Config.packCommitJitter);
         }
@@ -624,8 +674,62 @@ namespace DinoHunt.Core
             if (!r.Committed && Clock.Time >= r.CommitTime) r.Committed = true;
             if (r.Committed) return r.Target.Position;
 
-            // Long patient nothing, then sudden total commitment — hold station on the arc for now.
+            // Long patient nothing, then sudden total commitment.
+            if (_points.StalkPoints.Length > 0) return StalkPoint(r);
+
+            // No cover to use: hold station on the claimed arc for now.
             return r.Target.Position + new Vector3(Mathf.Cos(r.ApproachAngle), 0f, Mathf.Sin(r.ApproachAngle)) * Config.packEncircleRadius;
+        }
+
+        /// <summary>
+        /// Creep from cover to cover until it is time to charge. Closing to pounce range or being shot
+        /// ends the stalk early: once it is that close, or found out, hiding gains nothing.
+        /// </summary>
+        private Vector3 StalkPoint(Raptor r)
+        {
+            Vector3 prey = r.Target.Position;
+            bool close = (prey - r.Position).sqrMagnitude <= Config.raptorPounceRange * Config.raptorPounceRange;
+            if (close || r.LastAttackerTime >= r.HuntStartTime)
+            {
+                r.Committed = true;
+                return prey;
+            }
+
+            if (Clock.Time >= r.NextStalkCheck)
+            {
+                r.NextStalkCheck = Clock.Time + Config.stalkCheckInterval;
+                r.StalkIndex = BestStalkPoint(r, prey);
+            }
+            return _points.StalkPoints[r.StalkIndex];
+        }
+
+        /// <summary>
+        /// The cover nearest the prey, preferring spots it cannot see and that no packmate has claimed.
+        /// Hidden always beats exposed; the raptor's own walk only breaks near ties.
+        /// </summary>
+        private int BestStalkPoint(Raptor r, Vector3 prey)
+        {
+            int best = 0;
+            float bestScore = float.NegativeInfinity;
+            for (int i = 0; i < _points.StalkPoints.Length; i++)
+            {
+                Vector3 spot = _points.StalkPoints[i];
+                float score = -Vector3.Distance(spot, prey) - Vector3.Distance(spot, r.Position) * 0.5f;
+                if (!_los.CanSee(prey + Vector3.up * EyeHeight, spot + Vector3.up * EyeHeight)) score += 1000f;
+                if (ClaimedByPackmate(r, i)) score -= 2000f;
+                if (score > bestScore) { bestScore = score; best = i; }
+            }
+            return best;
+        }
+
+        private bool ClaimedByPackmate(Raptor r, int stalkIndex)
+        {
+            for (int i = 0; i < _raptors.Count; i++)
+            {
+                Raptor o = _raptors[i];
+                if (o != r && o.IsAlive && o.Target != null && !o.Committed && o.StalkIndex == stalkIndex) return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -701,7 +805,9 @@ namespace DinoHunt.Core
                     r.Path.Add(dest); // fallback: straight line
             }
 
-            float budget = Config.raptorSpeed * Config.fixedDeltaTime;
+            // Only the final rush at living prey is fast; stalking and walking home are not.
+            bool charging = r.Target != null && r.Committed && _points.StalkPoints.Length > 0;
+            float budget = (charging ? Config.raptorChargeSpeed : Config.raptorSpeed) * Config.fixedDeltaTime;
             Vector3 next = r.Position;
             int guard = r.Path.Count + 1;
             while (budget > 0f && r.HasPath && guard-- > 0)

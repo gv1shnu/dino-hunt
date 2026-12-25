@@ -53,6 +53,8 @@ namespace DinoHunt.Arena
             var coverRoot = new GameObject("Cover").transform;
             var structureRoot = new GameObject("Structures").transform;
             var nestScatterRoot = new GameObject("NestScatter").transform;
+            var nestCoverRoot = new GameObject("NestCover").transform;
+            nestCoverRoot.SetParent(_root, false);
             coverRoot.SetParent(_root, false);
             structureRoot.SetParent(_root, false);
             nestScatterRoot.SetParent(_root, false);
@@ -62,6 +64,7 @@ namespace DinoHunt.Arena
                 ArenaBox b = boxes[i];
                 Transform parent = b.Kind == ArenaBoxKind.Cover ? coverRoot
                                  : b.Kind == ArenaBoxKind.Structure ? structureRoot
+                                 : b.Kind == ArenaBoxKind.NestCover ? nestCoverRoot
                                  : nestScatterRoot;
                 Color color = b.ColorIndex < 0
                     ? GreyboxMaterials.Cover

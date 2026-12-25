@@ -238,8 +238,8 @@ MonoBehaviour:
     raptorGiveUpSeconds: 4
     gunfireAggroRadius: 40
     packEncircleRadius: 22
-    packCommitDelay: 2.2
-    packCommitJitter: 1.6
+    packCommitDelay: 6
+    packCommitJitter: 3
     raptorRetaliationSeconds: 3
     raptorRetaliationWeight: 15
     radioEnabled: 1

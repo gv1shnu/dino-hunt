@@ -43,6 +43,16 @@ namespace DinoHunt.Sim
         /// <summary>True once this raptor has stopped circling and charged.</summary>
         public bool Committed;
 
+        /// <summary>This raptor's lair index in ArenaPoints.RaptorHides, or -1 when the arena has none.</summary>
+        public int HideIndex = -1;
+
+        /// <summary>Stalk point it is heading for on this hunt (index into ArenaPoints.StalkPoints), or -1.</summary>
+        public int StalkIndex = -1;
+
+        /// <summary>Sim time the current hunt began, and when it next reconsiders which cover to use.</summary>
+        public double HuntStartTime;
+        public double NextStalkCheck;
+
         /// <summary>Current movement goal and the pathfinder corners leading to it. Raptors route
         /// around cover like agents do instead of walking straight through it.</summary>
         public Vector3 Destination;

@@ -86,7 +86,7 @@ namespace DinoHunt.Core
         [Tooltip("Raptor health. 208 = 26 rifle hits (2x the ~13 needed to kill an agent) — an expensive team investment out of the finite 90-round pool.")]
         public float raptorHealth = 208f;
 
-        [Tooltip("Raptor movement speed. Must sit between carrier speed and runner speed to be scary without making eggs impossible.")]
+        [Tooltip("Raptor movement speed while stalking and returning. See raptorChargeSpeed for the final rush.")]
         public float raptorSpeed = 8f;
 
         [Tooltip("Claw damage per hit. GDD flags silent + 30 as likely too lethal; M7 kept it unchanged since the screech already serves as the audible tell.")]
@@ -124,10 +124,19 @@ namespace DinoHunt.Core
         public float packEncircleRadius = 22f;
 
         [Tooltip("Seconds a raptor stalks its arc before charging. Randomised per hunt within ±packCommitJitter so the pattern is learnable but the instance never is.")]
-        public float packCommitDelay = 2.2f;
+        public float packCommitDelay = 6f;
 
         [Tooltip("Random spread on the commit delay. This is the 'pattern is fixed, instance is random' rule that keeps raptors feeling intelligent forever (GDD principle 6).")]
-        public float packCommitJitter = 1.6f;
+        public float packCommitJitter = 3f;
+
+        [Tooltip("Speed of the final rush, once a raptor has committed. Faster than a runner (agentSpeed), so breaking away is not enough: soldiers must spot it early, shoot it, or leave its leash.")]
+        public float raptorChargeSpeed = 22f;
+
+        [Tooltip("A stalking raptor this close to its prey stops creeping and charges.")]
+        public float raptorPounceRange = 14f;
+
+        [Tooltip("Seconds between a stalking raptor's choices of which cover to move to.")]
+        public float stalkCheckInterval = 0.5f;
 
         [Tooltip("How long (seconds) a raptor remembers who shot it, for the retaliation aggro pull.")]
         public float raptorRetaliationSeconds = 3f;

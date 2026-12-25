@@ -439,6 +439,10 @@ The result: the *pattern* is learnable (raptors encircle — this is what makes 
 
 Tuned by `packEncircleRadius`, `packCommitDelay`, and `packCommitJitter`. Setting the radius to 0 disables packing entirely, which is the experimental control.
 
+**Nest cover and stalking [built, awaiting playtest].** Eight low walls ring the nest, mirrored both ways, with open lanes between them. Every raptor waits out of sight behind one of them. On a hunt it moves from cover to cover, choosing spots its prey cannot see and that no packmate has claimed, for 6 ± 3 seconds. Being shot, or getting within `raptorPounceRange`, ends the stalk early. Then it charges at `raptorChargeSpeed` (22; a soldier runs at about 11 and carries at 8). Arcs (above) still apply in an arena built without nest cover.
+
+Measured over 1,000 simulated 5v5 matches (seeds 20001–21000): raptors cause 35% of deaths and 65% of matches bank at least one egg. Raptor health (§8.2) and claw damage (§7.4) are unchanged.
+
 **Note on the original plan:** this was specified as needing a shared blackboard. It did not — each raptor counts how many others already target its prey and claims the next arc. The coordination is real but requires no shared structure, which keeps it consistent with the no-blackboard decision made for agents (§11.5).
 
 ### 8.6 Concealment: the nest in tall grass [OPEN]
@@ -456,6 +460,8 @@ It also enables the **wake mechanic**: an agent does not see a raptor, they see 
 - Raptor movement speed relative to carriers and to un-encumbered agents. **This ratio is critical:** slower than a carrier means raptors are never scary; much faster means eggs never get home. **Current values put a carrier at exactly 8.00 and a raptor at exactly 8.00 — a dead heat.** A fleeing carrier can no longer be run down in a straight line; raptors catch one only by cornering it or through the encirclement arcs (§8.5).
 
   Measured effect of moving the carrier from 7.15 to 8.00: deaths by raptor **halved** (49 → 26 across 24 matches), and the raptor share of all deaths fell from 68% to 51%. Match duration also nearly halved, since carriers now survive the run home.
+
+  *These batch numbers predate the pathfinding fix: the headless grid often found no route and let soldiers walk through walls, so treat them as unreliable.*
 
   This is the single most consequential number in the game and it is currently balanced on a knife edge — any change to `agentSpeed` moves the carrier off the tie, because carry speed is a multiplier. [OPEN]
 - Attack rate and animation commitment. [OPEN]

@@ -67,5 +67,18 @@ namespace DinoHunt.Arena
 
         [Tooltip("Distance band for nest-scatter structures, measured out from the nest edge (x = min, y = max).")]
         public Vector2 nestScatterBand = new Vector2(8f, 70f);
+
+        [Header("Nest cover (low walls the raptors lie in wait behind)")]
+        [Tooltip("Distance from the nest centre to the middle of each low wall. Eight walls ring the nest, mirrored left/right and top/bottom. 0 removes them, and raptors go back to idling on the bare nest edge.")]
+        public float nestCoverDistance = 40f;
+
+        [Tooltip("Where each wall starts and ends, measured from the centre line it stands beside. The start keeps the four lanes into the nest open; the end keeps the corners open.")]
+        public Vector2 nestCoverSpan = new Vector2(12f, 28f);
+
+        [Tooltip("Wall thickness.")]
+        public float nestCoverThickness = 6f;
+
+        [Tooltip("Wall height. Low next to the buildings, but above eye height, so it hides a raptor.")]
+        public float nestCoverHeight = 8f;
     }
 }

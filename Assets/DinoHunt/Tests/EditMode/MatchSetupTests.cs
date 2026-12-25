@@ -117,7 +117,7 @@ namespace DinoHunt.Tests
             foreach (Egg e in sim.Eggs)
                 Assert.LessOrEqual((e.Position - points.Nest).magnitude, points.NestRadius, $"egg {e.Id}");
             foreach (Raptor r in sim.Raptors)
-                Assert.LessOrEqual((r.Position - points.Nest).magnitude, points.NestRadius + 0.01f, $"raptor {r.Id}");
+                Assert.IsTrue(System.Array.Exists(points.RaptorHides, h => h.Position == r.Position), $"raptor {r.Id} waits in a lair");
         }
 
         [TestCaseSource(nameof(Counts))]

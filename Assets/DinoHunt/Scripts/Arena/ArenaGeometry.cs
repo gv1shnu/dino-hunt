@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace DinoHunt.Arena
 {
-    public enum ArenaBoxKind { Cover, Structure, NestScatter }
+    public enum ArenaBoxKind { Cover, Structure, NestScatter, NestCover }
 
     /// <summary>One solid, axis-aligned block of the arena. Pure data — no GameObject, no material.</summary>
     public struct ArenaBox
@@ -50,6 +50,8 @@ namespace DinoHunt.Arena
             BlueBase = BlueBaseCenter(l),
             RedBase = RedBaseCenter(l),
             NestRadius = l.nestRadius,
+            RaptorHides = RaptorHides(l),
+            StalkPoints = StalkPoints(l),
             DeliveryRadius = Mathf.Max(l.baseSize.x, l.baseSize.y) * 0.5f + 2f
         };
 
@@ -93,6 +95,10 @@ namespace DinoHunt.Arena
                 structureHeightRange = authored.structureHeightRange,
                 nestScatterCount = Mathf.Max(0, Mathf.RoundToInt(Vary(authored.nestScatterCount, v, ref rng))),
                 nestScatterBand = authored.nestScatterBand,
+                nestCoverDistance = authored.nestCoverDistance,
+                nestCoverSpan = authored.nestCoverSpan,
+                nestCoverThickness = authored.nestCoverThickness,
+                nestCoverHeight = authored.nestCoverHeight,
 
                 // Cleared so Resolve is idempotent: resolving an already-resolved layout returns it
                 // unchanged rather than rolling the dice a second time. Callers can resolve freely.
@@ -138,6 +144,9 @@ namespace DinoHunt.Arena
             // Filtering after generation leaves the RNG call order, and so every seed, untouched.
             boxes.RemoveAll(b => IntrudesClearZone(b, l));
 
+            // Added after the filter and without a single random draw, so older seeds keep their arena.
+            AddNestCover(boxes, l);
+
             return boxes;
         }
 
@@ -154,7 +163,7 @@ namespace DinoHunt.Arena
             // Nest disc vs block footprint: closest footprint point to the nest centre.
             float cx = Mathf.Clamp(NestCenter.x, b.Center.x - hx, b.Center.x + hx);
             float cz = Mathf.Clamp(NestCenter.z, b.Center.z - hz, b.Center.z + hz);
-            float nestClear = l.nestRadius + NestClearMargin;
+            float nestClear = Mathf.Max(l.nestRadius + NestClearMargin, NestCoverReach(l));
             if (cx * cx + cz * cz < nestClear * nestClear) return true;
 
             // Base rectangles (mirrored on ±X) inflated by the margin.
@@ -162,6 +171,88 @@ namespace DinoHunt.Arena
             float bhz = l.baseSize.y * 0.5f + BaseClearMargin;
             return Mathf.Abs(Mathf.Abs(b.Center.x) - l.nestToBaseDistance) < hx + bhx
                 && Mathf.Abs(b.Center.z) < hz + bhz;
+        }
+
+        // ---- nest cover ----
+        //
+        // Without cover at the nest, soldiers shot every raptor on the way in: over 200 matches raptors
+        // caused 1% of deaths. The ring is authored, not scattered, because raptors spawn behind it —
+        // a random block could bury one, which is why the nest was cleared in the first place.
+
+        /// <summary>Gap between a wall's face and the centre line of the raptor lying along it.</summary>
+        private const float HideClearance = 4.5f;
+        /// <summary>Open ground kept between the ring and the first ruin outside it.</summary>
+        private const float NestCoverMargin = 10f;
+
+        // One per quarter of the ring. Diagonal pairs first, so neither team's side comes first.
+        private static readonly Vector2[] Quarters =
+        {
+            new Vector2(-1f, 1f), new Vector2(1f, -1f), new Vector2(1f, 1f), new Vector2(-1f, -1f)
+        };
+
+        private static bool HasNestCover(ArenaLayout l) => l.nestCoverDistance > 0f;
+        private static float WallMiddle(ArenaLayout l) => (l.nestCoverSpan.x + l.nestCoverSpan.y) * 0.5f;
+
+        /// <summary>Radius around the nest that random blocks must stay out of to leave the ring walkable.</summary>
+        private static float NestCoverReach(ArenaLayout l) => HasNestCover(l)
+            ? new Vector2(l.nestCoverDistance + l.nestCoverThickness * 0.5f, l.nestCoverSpan.y).magnitude + NestCoverMargin
+            : 0f;
+
+        /// <summary>Two walls per quarter: one across the way to a base, one across the way to a flank.</summary>
+        private static void AddNestCover(List<ArenaBox> boxes, ArenaLayout l)
+        {
+            if (!HasNestCover(l)) return;
+
+            float length = l.nestCoverSpan.y - l.nestCoverSpan.x, y = l.nestCoverHeight * 0.5f;
+            foreach (Vector2 q in Quarters)
+            {
+                boxes.Add(new ArenaBox
+                {
+                    Center = new Vector3(q.x * l.nestCoverDistance, y, q.y * WallMiddle(l)),
+                    Size = new Vector3(l.nestCoverThickness, l.nestCoverHeight, length),
+                    Kind = ArenaBoxKind.NestCover, ColorIndex = -1
+                });
+                boxes.Add(new ArenaBox
+                {
+                    Center = new Vector3(q.x * WallMiddle(l), y, q.y * l.nestCoverDistance),
+                    Size = new Vector3(length, l.nestCoverHeight, l.nestCoverThickness),
+                    Kind = ArenaBoxKind.NestCover, ColorIndex = -1
+                });
+            }
+        }
+
+        /// <summary>
+        /// One lair on the nest side of every wall: out of sight from outside, behind anyone who has
+        /// walked in. The raptor lies along the wall, facing the lane, so its body never crosses it.
+        /// </summary>
+        private static RaptorHide[] RaptorHides(ArenaLayout l)
+        {
+            if (!HasNestCover(l)) return new RaptorHide[0];
+
+            float inner = l.nestCoverDistance - l.nestCoverThickness * 0.5f - HideClearance;
+            var hides = new List<RaptorHide>(Quarters.Length * 2);
+            foreach (Vector2 q in Quarters)
+            {
+                hides.Add(new RaptorHide(new Vector3(q.x * inner, 0f, q.y * WallMiddle(l)), new Vector3(0f, 0f, -q.y)));
+                hides.Add(new RaptorHide(new Vector3(q.x * WallMiddle(l), 0f, q.y * inner), new Vector3(-q.x, 0f, 0f)));
+            }
+            return hides.ToArray();
+        }
+
+        /// <summary>Where a hunting raptor can pause: both sides of every wall.</summary>
+        private static Vector3[] StalkPoints(ArenaLayout l)
+        {
+            if (!HasNestCover(l)) return new Vector3[0];
+
+            float outer = l.nestCoverDistance + l.nestCoverThickness * 0.5f + HideClearance;
+            var spots = new List<Vector3>(Quarters.Length * 4);
+            foreach (RaptorHide hide in RaptorHides(l)) spots.Add(hide.Position);
+            foreach (Vector2 q in Quarters)
+            {
+                spots.Add(new Vector3(q.x * outer, 0f, q.y * WallMiddle(l)));
+                spots.Add(new Vector3(q.x * WallMiddle(l), 0f, q.y * outer));
+            }
+            return spots.ToArray();
         }
 
         // Cover is spaced evenly along a route and MIRRORED across the centre line. Map symmetry is
