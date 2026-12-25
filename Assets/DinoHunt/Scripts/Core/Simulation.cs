@@ -16,7 +16,7 @@ namespace DinoHunt.Core
     /// headless. Vector3 math, NavMesh path queries, and LOS queries are allowed (navigation,
     /// not rendering) and are injected as seams so the sim stays testable without Unity subsystems.
     /// </summary>
-    public sealed class Simulation
+    public sealed partial class Simulation
     {
         public MatchConfig Config { get; }
         public SimClock Clock { get; }
@@ -268,6 +268,12 @@ namespace DinoHunt.Core
             agent.Doing = d.Type;
             if (d.Type == ActionType.Retreat) agent.RetreatedFor += Config.fixedDeltaTime;
 
+            if (d.Type == ActionType.Manual)
+            {
+                StepPlayer(agent, d.Command);
+                return;
+            }
+
             // Engage and Intercept differ in why they were chosen, not in how they execute:
             // close to weapon range, then hold and fire.
             if ((d.Type == ActionType.Engage || d.Type == ActionType.Intercept) && d.TargetEnemy != null && d.TargetEnemy.IsAlive)
@@ -509,6 +515,7 @@ namespace DinoHunt.Core
             for (int i = 0; i < _pendingDamage.Count; i++)
             {
                 PendingDamage d = _pendingDamage[i];
+                if (d.Target.IsAlive && d.Attacker != null) Hurt?.Invoke(d.Target, d.Attacker.Position, null);
                 ApplyDamage(d.Target, d.Amount, d.AttackerId, d.Cause, d.Weapon, d.Attacker);
             }
             _pendingDamage.Clear();
@@ -564,7 +571,7 @@ namespace DinoHunt.Core
 
                 // Enemy kill drops the egg where it falls; a raptor kill drags it back to the nest.
                 if (cause == "raptor") ReturnEggToNest(target);
-                else DropEggOnDeath(target);
+                else DropEgg(target);
 
                 Log.Death(target, cause, attackerId, weapon, carried);
                 SetIntent(target, "down");
@@ -924,6 +931,7 @@ namespace DinoHunt.Core
         private void RaptorAttack(Raptor r, Agent target)
         {
             r.Facing = Flatten(target.Position - r.Position);
+            Hurt?.Invoke(target, r.Position, r);
             ApplyDamage(target, Config.clawDamage, r.LogId, "raptor", "claw");
         }
 
@@ -933,17 +941,7 @@ namespace DinoHunt.Core
         {
             if (agent.CarriedEgg != null)
             {
-                Vector3 ownBase = agent.Team == Team.Blue ? _points.BlueBase : _points.RedBase;
-                if ((agent.Position - ownBase).sqrMagnitude <= _points.DeliveryRadius * _points.DeliveryRadius)
-                {
-                    agent.DeliveryTimer += Config.fixedDeltaTime;
-                    if (agent.DeliveryTimer >= Config.deliverySeconds)
-                        DeliverEgg(agent);
-                }
-                else
-                {
-                    agent.DeliveryTimer = 0f;
-                }
+                BankEgg(agent);
                 return;
             }
 
@@ -963,6 +961,22 @@ namespace DinoHunt.Core
             // Opportunistically pick up a dropped egg you pass close to.
             Egg dropped = NearestEgg(EggState.Dropped, agent.Position, Config.pickupRadius);
             if (dropped != null) GrabEgg(agent, dropped);
+        }
+
+        /// <summary>Carrying: count the seconds spent at the own base, and hand the egg in when they are up.</summary>
+        private void BankEgg(Agent agent)
+        {
+            Vector3 ownBase = agent.Team == Team.Blue ? _points.BlueBase : _points.RedBase;
+            if ((agent.Position - ownBase).sqrMagnitude <= _points.DeliveryRadius * _points.DeliveryRadius)
+            {
+                agent.DeliveryTimer += Config.fixedDeltaTime;
+                if (agent.DeliveryTimer >= Config.deliverySeconds)
+                    DeliverEgg(agent);
+            }
+            else
+            {
+                agent.DeliveryTimer = 0f;
+            }
         }
 
         private void GrabEgg(Agent agent, Egg egg)
@@ -1003,7 +1017,7 @@ namespace DinoHunt.Core
             CheckAllEggsDelivered();
         }
 
-        private void DropEggOnDeath(Agent victim)
+        private void DropEgg(Agent victim)
         {
             Egg egg = victim.CarriedEgg;
             if (egg == null) return;

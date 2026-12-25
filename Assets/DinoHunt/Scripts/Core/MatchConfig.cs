@@ -217,5 +217,8 @@ namespace DinoHunt.Core
             startingReserve = 0,
             infinite = true
         };
+
+        [Header("A soldier played by a person")]
+        public PlayerConfig player = new PlayerConfig();
     }
 }

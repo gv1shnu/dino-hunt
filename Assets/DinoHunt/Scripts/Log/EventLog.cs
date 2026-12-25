@@ -47,6 +47,19 @@ namespace DinoHunt.Logging
         public void ShotFired(Agent shooter, string weapon, string targetId) =>
             _sink.Write(Head("shot_fired").Str("actor", Id(shooter)).Str("weapon", weapon).Str("target", targetId).End());
 
+        /// <summary>A shot aimed by a person: what it hit, if anything, and where on the body.</summary>
+        public void PlayerShot(Agent shooter, string weapon, string targetId, HitZone zone) =>
+            _sink.Write(Head("shot_fired").Str("actor", Id(shooter)).Str("weapon", weapon).Str("target", targetId ?? "none").Str("zone", ZoneNames[(int)zone]).End());
+
+        private static readonly string[] ZoneNames = { "none", "head", "body", "legs" };
+
+        public void PlayerJoined(Agent a) => _sink.Write(Head("player_joined").Str("actor", Id(a)).Str("team", TeamName(a)).End());
+
+        /// <summary>What the person at the controls did, whenever it changes. With the seed this is the whole match: see PlayerInputLog.</summary>
+        public void PlayerInput(Agent a, in PlayerCommand c) =>
+            _sink.Write(Head("player_input").Str("actor", Id(a)).Int("tick", _clock.Tick).Int("strafe", c.Strafe).Int("ahead", c.Ahead)
+                .Int("yaw", c.Yaw).Int("pitch", c.Pitch).Int("keys", (int)c.Keys).End());
+
         public void Damage(Agent target, float amount, string byId, float remainingHp) =>
             _sink.Write(Head("damage").Str("actor", Id(target)).Num("amount", amount).Str("by", byId).Num("hp", remainingHp).End());
 

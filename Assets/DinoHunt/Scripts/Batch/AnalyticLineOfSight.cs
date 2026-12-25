@@ -14,7 +14,7 @@ namespace DinoHunt.Batch
     /// answers the same question. A segment/AABB slab test gives the identical result while
     /// running anywhere — no colliders, no scene, no editor.
     /// </summary>
-    public sealed class AnalyticLineOfSight : ILineOfSight
+    public sealed class AnalyticLineOfSight : ILineOfSight, IShotWalls
     {
         private readonly Vector3[] _min;
         private readonly Vector3[] _max;
@@ -63,15 +63,34 @@ namespace DinoHunt.Batch
             return true;
         }
 
-        /// <summary>Slab test over the segment from + t*d, t in [0,1].</summary>
-        private static bool SegmentHitsBox(Vector3 from, Vector3 d, Vector3 mn, Vector3 mx)
+        public float FreeDistance(Vector3 from, Vector3 direction, float range)
+        {
+            Vector3 d = direction * range;
+            float nearest = 1f;
+            for (int i = 0; i < _count; i++)
+            {
+                ArenaBox b = _boxes[i];
+                bool turned = b.Yaw != 0f;
+                Vector3 a = turned ? b.ToLocal(from) : from;
+                Vector3 along = turned ? b.ToLocal(from + d) - a : d;
+                if (SegmentHitsBox(a, along, turned ? b.Size * -0.5f : _min[i], turned ? b.Size * 0.5f : _max[i], out float at) && at < nearest) nearest = at;
+            }
+            return nearest * range;
+        }
+
+        private static bool SegmentHitsBox(Vector3 from, Vector3 d, Vector3 mn, Vector3 mx) => SegmentHitsBox(from, d, mn, mx, out _);
+
+        /// <summary>Slab test over the segment from + t*d, t in [0,1]. at = where it enters.</summary>
+        private static bool SegmentHitsBox(Vector3 from, Vector3 d, Vector3 mn, Vector3 mx, out float at)
         {
             float tMin = 0f, tMax = 1f;
+            at = 0f;
 
             if (!Slab(from.x, d.x, mn.x, mx.x, ref tMin, ref tMax)) return false;
             if (!Slab(from.y, d.y, mn.y, mx.y, ref tMin, ref tMax)) return false;
             if (!Slab(from.z, d.z, mn.z, mx.z, ref tMin, ref tMax)) return false;
 
+            at = tMin;
             return true;
         }
 

@@ -38,15 +38,20 @@ namespace DinoHunt.Sim
         /// <summary>Rifle has nothing left to fire and isn't mid-reload.</summary>
         public bool RifleDepleted => RifleMag <= 0 && RifleReserve <= 0 && !(IsReloading && !_reloadingSidearm);
 
+        /// <summary>Both hands are not free: only the sidearm can be used. AI soldiers never set this.</summary>
+        public bool RifleStowed { get; private set; }
+
+        private bool UsingSidearm => RifleStowed || RifleDepleted;
+
         /// <summary>Currently selected weapon: rifle until fully depleted, then the sidearm.</summary>
-        public WeaponSpec Active => RifleDepleted ? _sidearm : _rifle;
+        public WeaponSpec Active => UsingSidearm ? _sidearm : _rifle;
 
         public bool ReadyToFire => !IsReloading && Cooldown <= 0f;
 
         public int RifleAmmoTotal => RifleMag + RifleReserve;
 
         /// <summary>Rounds left in the current magazine of whichever weapon is active.</summary>
-        public int ActiveMag => RifleDepleted ? SidearmMag : RifleMag;
+        public int ActiveMag => UsingSidearm ? SidearmMag : RifleMag;
 
         /// <summary>Advance timers by one fixed step.</summary>
         public void Tick(float dt)
@@ -62,8 +67,8 @@ namespace DinoHunt.Sim
                     }
                     else
                     {
-                        int load = Math.Min(_rifle.magazineSize, RifleReserve);
-                        RifleMag = load;
+                        int load = Math.Min(_rifle.magazineSize - RifleMag, RifleReserve); // rounds left in it are kept
+                        RifleMag += load;
                         RifleReserve -= load;
                     }
                     IsReloading = false;
@@ -84,7 +89,7 @@ namespace DinoHunt.Sim
         {
             if (!ReadyToFire) return null;
 
-            if (!RifleDepleted)
+            if (!UsingSidearm)
             {
                 if (RifleMag <= 0)
                 {
@@ -119,6 +124,25 @@ namespace DinoHunt.Sim
         }
 
         public void StartReload() => StartRifleReload();
+
+        /// <summary>Reload whatever is in hand, if it is not full. False when there is nothing to do.</summary>
+        public bool Reload()
+        {
+            if (IsReloading || ActiveMag >= Active.magazineSize) return false;
+            if (UsingSidearm) StartSidearmReload();
+            else StartRifleReload();
+            return IsReloading;
+        }
+
+        /// <summary>Sling the rifle or take it back in hand. A reload that was under way is lost.</summary>
+        public void Stow(bool stowed, float drawTime)
+        {
+            if (RifleStowed == stowed) return;
+            RifleStowed = stowed;
+            IsReloading = false;
+            ReloadTimer = 0f;
+            Cooldown = drawTime;
+        }
 
         private void StartRifleReload()
         {
