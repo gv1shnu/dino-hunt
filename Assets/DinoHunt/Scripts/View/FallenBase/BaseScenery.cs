@@ -61,6 +61,7 @@ namespace DinoHunt.View
 
             _kit.At = Matrix4x4.identity;
             HangarShell();
+            HangarStores();
             BarracksRoof(FallenBaseMap.Barracks1, new[] { 26.5f, 29f, 34.5f, 37f }, new[] { 27f, 30f, 33f, 36f });
             BarracksRoof(FallenBaseMap.Barracks2, new[] { 27f, 30f, 37.2f }, new[] { 27f, 30f });
             TowerTop();
@@ -89,7 +90,7 @@ namespace DinoHunt.View
                 case "crates": if (at.x > 41f && at.x < 44f || at.x > 75f) Barrels(size); else Crate(size); break;
                 case "cargo": Crate(new Vector3(size.x, 1f, size.z)); break;
                 case "bunk": Bunk(size); break;
-                case "rubble": Rubble(size); break;
+                case "rubble": Rubble(size); if (size.x > 5f) DeadEngine(size); break;
                 case "tank": Tank(at.x > 50f); break;
                 case "truck": Truck(); break;
                 case "crater wall": case "rim slab": BrokenSlab(size, tag == "rim slab"); break;
@@ -227,28 +228,52 @@ namespace DinoHunt.View
             }
         }
 
+        /// <summary>
+        /// A wall snapped off at a slant and crumbled wide at the foot. Nowhere is it lower than its block, which
+        /// would give away what stands behind it, and it only spreads into the strip nobody can walk in anyway.
+        /// </summary>
         private static void BrokenSlab(Vector3 s, bool outer)
         {
-            const int Pieces = 7;
-            float w = s.x / Pieces, next = s.y;
-            for (int i = 0; i < Pieces; i++)
+            const int Pieces = 8;
+            float ground = outer ? 0.5f : 1f, half = s.z * 0.5f, w = s.x / Pieces;
+            float rise = R(0.55f, 0.85f), slant = Chance(0.5f) ? 1f : -1f;
+            // Four points up each side of every section: the foot, the ground, halfway, the top.
+            var p = new Vector3[Pieces + 1, 2, 4];
+            for (int i = 0; i <= Pieces; i++)
             {
-                // Uneven along the top, but never low enough to give away what stands behind it.
-                float x = -s.x * 0.5f + i * w, top = next;
-                next = s.y + R(-0.08f, 0.26f);
-                var outline = new[] { new Vector2(x, 0f), new Vector2(x + w + 0.002f, 0f), new Vector2(x + w + 0.002f, next), new Vector2(x, top) };
-                float lean = R(-0.008f, 0.008f);
-                _kit.Prism(outline, -s.z * 0.5f + lean, s.z * 0.5f + lean, Concrete.Shade(0.88f));
-                if (Chance(0.6f))
+                float x = -s.x * 0.5f + i * w, along = slant > 0f ? i / (float)Pieces : 1f - i / (float)Pieces;
+                float top = s.y + 0.03f + rise * Mathf.Pow(along, 1.6f) + R(0f, 0.16f);
+                float end = i == 0 ? -1f : i == Pieces ? 1f : 0f;
+                for (int side = 0; side < 2; side++)
                 {
-                    Vector3 bar = V(x + w * 0.5f, s.y, R(-0.2f, 0.2f)), bend = bar + V(R(-0.15f, 0.15f), R(0.25f, 0.5f), R(-0.1f, 0.1f));
-                    _kit.Tube(bar, bend, 0.014f, 0.014f, 4, Iron, false);
-                    _kit.Tube(bend, bend + V(R(-0.3f, 0.3f), R(0f, 0.2f), R(-0.2f, 0.2f)), 0.014f, 0.014f, 4, Iron, false);
+                    float z = side == 0 ? -1f : 1f, foot = half + R(0.2f, 0.36f), middle = half + R(0.02f, 0.14f);
+                    p[i, side, 0] = V(x + end * 0.3f, 0f, z * (foot + 0.04f));
+                    p[i, side, 1] = V(x + end * 0.26f, ground, z * foot);
+                    p[i, side, 2] = V(x + end * 0.1f, Mathf.Lerp(ground, s.y, R(0.4f, 0.6f)), z * middle);
+                    p[i, side, 3] = V(x, top + z * 0.05f, z * (half - R(0f, 0.06f)));
                 }
             }
-            float ground = outer ? 0.6f : 1f;
-            for (int i = 0; i < 9; i++)
-                _kit.Lump(V(R(-0.5f, 0.5f) * s.x, ground, (Chance(0.5f) ? 1f : -1f) * R(0.45f, 0.6f)), Vector3.one * R(0.1f, 0.24f), 0.5f, i, Concrete.Shade(0.8f), 6, 3);
+            for (int i = 0; i < Pieces; i++)
+            {
+                Skin face = Concrete.Shade(R(0.8f, 0.94f));
+                for (int k = 0; k < 3; k++)
+                {
+                    _kit.Quad(p[i + 1, 0, k], p[i, 0, k], p[i, 0, k + 1], p[i + 1, 0, k + 1], face);
+                    _kit.Quad(p[i, 1, k], p[i + 1, 1, k], p[i + 1, 1, k + 1], p[i, 1, k + 1], face);
+                }
+                _kit.Quad(p[i, 1, 3], p[i + 1, 1, 3], p[i + 1, 0, 3], p[i, 0, 3], Concrete.Shade(1.05f)); // the fresh break
+                if (!Chance(0.6f)) continue;
+                Vector3 bar = (p[i, 0, 3] + p[i + 1, 1, 3]) * 0.5f - V(0f, 0.05f, 0f), bend = bar + V(R(-0.15f, 0.15f), R(0.25f, 0.5f), R(-0.1f, 0.1f));
+                _kit.Tube(bar, bend, 0.014f, 0.014f, 4, Iron, false);
+                _kit.Tube(bend, bend + V(R(-0.3f, 0.3f), R(0f, 0.2f), R(-0.2f, 0.2f)), 0.014f, 0.014f, 4, Iron, false);
+            }
+            for (int k = 0; k < 3; k++)
+            {
+                _kit.Quad(p[0, 0, k], p[0, 1, k], p[0, 1, k + 1], p[0, 0, k + 1], Concrete.Shade(0.95f));
+                _kit.Quad(p[Pieces, 1, k], p[Pieces, 0, k], p[Pieces, 0, k + 1], p[Pieces, 1, k + 1], Concrete.Shade(0.95f));
+            }
+            for (int i = 0; i < 16; i++) // what broke off lies at its foot
+                _kit.Lump(V(R(-0.52f, 0.52f) * s.x, ground, (Chance(0.5f) ? 1f : -1f) * (half + R(0.12f, 0.42f))), V(R(0.1f, 0.3f), R(0.08f, 0.2f), R(0.1f, 0.22f)), 0.5f, i, Concrete.Shade(R(0.65f, 0.9f)), 6, 3);
         }
 
         private static void Rock(Vector3 s)

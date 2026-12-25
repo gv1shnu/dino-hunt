@@ -22,6 +22,8 @@ namespace DinoHunt.Editor
         {
             ("camp", 6.5f, 44f, 40f, 45f, 1.8f),
             ("hangar", 47.5f, 21.5f, 66f, 17f, 2.0f),
+            ("hangar-stores", 56.2f, 22f, 50.5f, 9.5f, 1.8f),
+            ("hangar-hoist", 53.5f, 18.5f, 62.5f, 11f, 3f),
             ("runway", 22f, 44.5f, 90f, 43f, 1.5f),
             ("crater", 76.5f, 45f, 90f, 45f, 0.2f),
             ("nest", 82.6f, 41.4f, 90f, 45f, -1.2f),
@@ -30,6 +32,7 @@ namespace DinoHunt.Editor
             ("beach", 24f, 67f, 75f, 73f, 1.5f),
             ("shipwreck", 76.8f, 74f, 100f, 74f, 1.0f),
             ("shipwreck-outside", 66f, 69f, 90f, 74f, 2.5f),
+            ("shipwreck-side", 70.5f, 63.6f, 81f, 69.5f, 2f),
             ("barracks", 25.2f, 15.6f, 38f, 13f, 1.4f),
             ("tower", 74f, 26f, 88f, 13f, 6f),
         };

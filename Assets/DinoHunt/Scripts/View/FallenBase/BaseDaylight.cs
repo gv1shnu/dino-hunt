@@ -52,7 +52,7 @@ namespace DinoHunt.View
             foreach (Room r in Rooms)
             {
                 if (p.y > r.Roof || !r.Area.Contains(new Vector2(x, p.z))) continue;
-                float light = 0.10f;
+                float light = 0.17f;
                 foreach (Vector4 o in r.Openings)
                 {
                     float d = Vector3.Distance(new Vector3(x, p.y, p.z), o) / o.w;
@@ -63,7 +63,7 @@ namespace DinoHunt.View
 
             Rect ship = FallenBaseMap.Ship;
             if (p.y < 4.3f && x > ship.xMin && p.z > ship.yMin + 0.3f && p.z < ship.yMax - 0.3f)
-                return Mathf.Lerp(0.85f, 0.5f, Mathf.Clamp01((x - ship.xMin) / 6f));
+                return Mathf.Lerp(0.9f, 0.62f, Mathf.Clamp01((x - ship.xMin) / 6f));
 
             float below = Mathf.Clamp01(-p.y / FallenBaseMap.TrenchDepth);
             return p.z < 62f ? 1f - 0.5f * below : 1f;

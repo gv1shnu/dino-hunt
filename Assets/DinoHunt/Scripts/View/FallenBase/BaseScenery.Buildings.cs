@@ -93,6 +93,163 @@ namespace DinoHunt.View
             Vents(r.xMin - 0.03f, 9.5f, 12.5f, 5.8f);
         }
 
+        // ---- what the crews left in the hangar ----
+        //
+        // Everything here stands in the half metre along the walls that nobody can walk in, lies below the
+        // ankle, or hangs well above head height, so it never looks like cover that is not there.
+
+        private static void HangarStores()
+        {
+            Rect r = FallenBaseMap.Hangar;
+            const float Wall = 0.4f, Deep = 0.4f;
+            Rack(MeshKit.Place(49.6f, r.yMin + Wall + Deep * 0.5f, 0f, 0f), 3.4f, Deep, 2.7f);
+            Rack(MeshKit.Place(53.3f, r.yMin + Wall + Deep * 0.5f, 0f, 0f), 3.2f, Deep, 2.7f);
+            Rack(MeshKit.Place(62.4f, r.yMin + Wall + Deep * 0.5f, 0f, 0f), 3.6f, Deep, 3.1f);
+            Rack(MeshKit.Place(r.xMax - Wall - Deep * 0.5f, 11.4f, 0f, 90f), 3.4f, Deep, 2.7f);
+            Rack(MeshKit.Place(r.xMax - Wall - Deep * 0.5f, 15f, 0f, 90f), 3f, Deep, 2.7f);
+            Rack(MeshKit.Place(r.xMin + Wall + Deep * 0.5f, 27.4f, 0f, 90f), 3f, Deep, 2.7f);
+            Bench(MeshKit.Place(50.8f, 14.7f + 0.2f, 0f, 0f), 4.6f, 0.4f);
+
+            // Spare wing ribs and a tail plane lean on the back walls.
+            _kit.At = MeshKit.Place(59.4f, r.yMin + Wall + 0.03f);
+            for (int i = 0; i < 3; i++)
+                _kit.Sheet(V(-1.3f + i * 0.35f, 0f, 0.36f - i * 0.09f), V(0.5f + i * 0.3f, 0f, 0.38f - i * 0.09f), V(0.1f + i * 0.3f, 2.9f - i * 0.4f, 0.03f), V(-0.8f + i * 0.35f, 3.1f - i * 0.3f, 0.03f), i == 1 ? Olive : Aluminium.Shade(0.55f));
+
+            // A hoist runs across under the roof, with an engine still on its chain and a wing slung behind it.
+            _kit.At = Matrix4x4.identity;
+            foreach (float y in new[] { 12.4f, 13f }) _kit.Beam(V(r.xMin + 0.5f, 6.5f, y), V(r.xMax - 0.5f, 6.5f, y), 0.16f, Iron);
+            _kit.Block(60.6f, 6.25f, 12.2f, 0.9f, 0.35f, 1f, Olive.Shade(0.8f));
+            _kit.Tube(V(61f, 6.3f, 12.7f), V(61.05f, 4.85f, 12.7f), 0.025f, 0.025f, 5, Iron, false);
+            Radial(Matrix4x4.TRS(V(61.05f, 4.1f, 12.7f), Quaternion.Euler(0f, 24f, 7f), Vector3.one), 0.72f, true);
+
+            _kit.At = Matrix4x4.TRS(V(52f, 4.9f, 26.4f), Quaternion.Euler(5f, 14f, -4f), Vector3.one);
+            Wing(5.6f, 1.7f);
+            foreach (float x in new[] { -2f, 1.7f }) _kit.Tube(V(x, 0.1f, 0f), V(x + 0.1f, 4.2f, 0.2f), 0.02f, 0.02f, 4, Iron, false);
+
+            // Underfoot: sheet metal, a propeller, tools, pipes and oil cans swept to the sides.
+            for (int i = 0; i < 34; i++)
+            {
+                bool south = Chance(0.5f);
+                float x = south ? R(46.2f, 66f) : Chance(0.5f) ? R(45.9f, 47.2f) : R(64.8f, 66.2f), y = south ? R(9f, 10.8f) : R(9.5f, 16f);
+                _kit.At = MeshKit.Place(x, y, 0.02f, R(0f, 360f), R(-3f, 3f), R(-3f, 3f));
+                int what = _random.Next(4);
+                if (what == 0) _kit.Sheet(V(-R(0.2f, 0.6f), 0f, -0.3f), V(R(0.2f, 0.6f), 0.03f, -0.25f), V(R(0.2f, 0.5f), 0.07f, 0.3f), V(-0.3f, 0.02f, 0.35f), Tin.Shade(R(0.5f, 0.9f)));
+                else if (what == 1) _kit.Tube(V(-R(0.3f, 0.9f), 0.03f, 0f), V(R(0.3f, 0.9f), 0.03f, 0f), 0.025f, 0.025f, 6, Iron, true);
+                else if (what == 2) _kit.Tube(V(0f, 0f, 0f), V(0f, 0.14f, 0f), 0.06f, 0.06f, 8, Olive.Shade(R(0.7f, 1.3f)));
+                else _kit.Box(V(0f, 0.02f, 0f), V(R(0.2f, 0.5f), 0.035f, 0.05f), Iron.Shade(1.4f));
+            }
+            _kit.At = MeshKit.Place(63.4f, 10.4f, 0.09f, 35f);
+            Propeller(1.55f);
+            _kit.At = Matrix4x4.identity;
+        }
+
+        /// <summary>Steel shelving along local x, loaded and half looted.</summary>
+        private static void Rack(Matrix4x4 at, float length, float deep, float height)
+        {
+            _kit.At = at;
+            float x = length * 0.5f - 0.03f, z = deep * 0.5f - 0.03f;
+            foreach (float a in new[] { -x, 0f, x })
+                foreach (float b in new[] { -z, z }) _kit.Box(V(a, height * 0.5f, b), V(0.05f, height, 0.05f), Iron.Shade(1.5f));
+            const int Shelves = 5;
+            for (int k = 0; k < Shelves; k++)
+            {
+                float h = 0.12f + k * (height - 0.2f) / (Shelves - 1f);
+                bool fallen = k > 0 && k < Shelves - 1 && Chance(0.2f); // one end has dropped
+                if (fallen) _kit.Sheet(V(-x, h - 0.4f, -z), V(x, h, -z), V(x, h, z), V(-x, h - 0.4f, z), Iron.Shade(1.9f));
+                else _kit.Box(V(0f, h, 0f), V(length - 0.04f, 0.035f, deep - 0.02f), Iron.Shade(1.9f));
+                if (fallen || k == Shelves - 1 && Chance(0.5f)) continue;
+                for (float t = -x + 0.2f; t < x - 0.15f; t += R(0.24f, 0.5f))
+                {
+                    if (Chance(0.25f)) continue;
+                    float w = R(0.16f, 0.36f), tall = R(0.12f, 0.4f), y = h + 0.02f;
+                    switch (_random.Next(5))
+                    {
+                        case 0: _kit.Box(V(t, y + tall * 0.5f, 0f), V(w, tall, deep * 0.75f), OldWood.Shade(R(0.8f, 1.6f))); break;
+                        case 1: _kit.Box(V(t, y + 0.09f, 0f), V(w * 1.2f, 0.18f, deep * 0.6f), Olive.Shade(R(0.8f, 1.5f))); break;
+                        case 2: _kit.Tube(V(t, y, 0f), V(t, y + tall, 0f), 0.09f, 0.09f, 10, Olive.Shade(R(0.7f, 1.8f))); break;
+                        case 3: _kit.Tube(V(t, y + 0.1f, -z), V(t, y + 0.1f, z), 0.1f, 0.1f, 10, Rubber.Shade(1.5f)); break;
+                        default: _kit.Lump(V(t, y + 0.07f, 0f), V(w * 0.6f, 0.1f, deep * 0.4f), 0.35f, _random.Next(50), Canvas.Shade(R(0.8f, 1.2f)), 7, 4, false); break;
+                    }
+                }
+            }
+            _kit.Beam(V(-x, 0.15f, z), V(0f, height - 0.1f, z), 0.025f, Iron.Shade(1.5f));
+        }
+
+        private static void Bench(Matrix4x4 at, float length, float deep)
+        {
+            _kit.At = at;
+            _kit.Box(V(0f, 0.88f, 0f), V(length, 0.07f, deep), OldWood.Shade(1.2f));
+            for (int i = 0; i < 4; i++) _kit.Box(V(-length * 0.5f + 0.1f + i * (length - 0.2f) / 3f, 0.43f, 0f), V(0.09f, 0.86f, deep - 0.06f), OldWood);
+            _kit.Box(V(0f, 1.55f, -deep * 0.5f + 0.02f), V(length, 0.9f, 0.03f), Wood.Shade(0.8f)); // tool board on the wall
+            for (int i = 0; i < 12; i++)
+            {
+                Vector3 hook = V(R(-0.47f, 0.47f) * length, R(1.45f, 1.9f), -deep * 0.5f + 0.06f);
+                _kit.Tube(hook, hook + V(R(-0.05f, 0.05f), -R(0.15f, 0.35f), 0f), 0.016f, 0.024f, 5, Iron.Shade(1.6f));
+            }
+            _kit.Box(V(length * 0.35f, 1.02f, 0.02f), V(0.26f, 0.2f, 0.16f), Iron); // a vice
+            _kit.Tube(V(length * 0.35f, 1.0f, 0.02f), V(length * 0.35f, 1.0f, 0.2f), 0.02f, 0.02f, 6, Iron.Shade(1.6f));
+            _kit.Box(V(-length * 0.25f, 0.99f, 0f), V(0.5f, 0.16f, 0.24f), new Skin(SurfaceKind.Steel, 0.24f, 0.05f, 0.03f, 0.35f));
+            _kit.Tube(V(0.2f, 0.92f, 0f), V(0.2f, 1.2f, 0f), 0.07f, 0.07f, 10, Olive);
+        }
+
+        /// <summary>A radial aircraft engine, its shaft along local x.</summary>
+        private static void Radial(Matrix4x4 at, float radius, bool pipes)
+        {
+            _kit.At = at;
+            Skin dull = Aluminium.Shade(0.4f);
+            _kit.Tube(V(-0.42f, 0f, 0f), V(0.3f, 0f, 0f), radius * 0.45f, radius * 0.45f, 16, dull);
+            _kit.Tube(V(0.3f, 0f, 0f), V(0.62f, 0f, 0f), radius * 0.36f, radius * 0.16f, 14, dull.Shade(0.8f));
+            _kit.Tube(V(0.62f, 0f, 0f), V(0.85f, 0f, 0f), 0.055f, 0.055f, 8, Iron.Shade(1.6f));
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i / 9f * Mathf.PI * 2f;
+                Vector3 d = V(0f, Mathf.Sin(a), Mathf.Cos(a));
+                for (int f = 0; f < 5; f++) // cooling fins
+                    _kit.Tube(d * radius * (0.45f + f * 0.1f), d * radius * (0.5f + f * 0.1f), 0.13f, 0.13f, 8, f % 2 == 0 ? Burnt.Shade(1.7f) : dull.Shade(0.8f));
+                _kit.Tube(d * radius * 0.94f, d * radius, 0.1f, 0.07f, 8, dull);
+                if (pipes) _kit.Tube(d * radius * 0.85f + V(-0.1f, 0f, 0f), d * radius * 0.4f + V(-0.5f, 0f, 0f), 0.03f, 0.03f, 6, Burnt.Shade(1.5f), false);
+            }
+        }
+
+        private static void Propeller(float reach)
+        {
+            _kit.Tube(V(0f, -0.06f, 0f), V(0f, 0.14f, 0f), 0.13f, 0.09f, 10, Iron.Shade(1.5f));
+            for (int i = 0; i < 3; i++)
+            {
+                float a = i * Mathf.PI * 2f / 3f;
+                Vector3 d = V(Mathf.Cos(a), 0f, Mathf.Sin(a)), side = V(-d.z, 0f, d.x) * 0.12f, up = V(0f, i == 1 ? 0.16f : 0.02f, 0f);
+                _kit.Sheet(d * 0.1f - side * 0.5f, d * 0.1f + side * 0.5f, d * reach * 0.6f + side, d * reach * 0.6f - side, Burnt.Shade(1.6f));
+                _kit.Sheet(d * reach * 0.6f - side, d * reach * 0.6f + side, d * reach + side * 0.4f + up, d * reach - side * 0.4f + up, new Skin(SurfaceKind.Steel, 0.4f, 0.3f, 0.05f, 0.3f));
+            }
+        }
+
+        /// <summary>A stripped wing along local x: skin torn off half its ribs.</summary>
+        private static void Wing(float length, float chord)
+        {
+            const int Ribs = 9;
+            float Taper(int i) => Mathf.Lerp(1f, 0.55f, i / (Ribs - 1f));
+            for (int i = 0; i < Ribs; i++)
+            {
+                float x = -length * 0.5f + i * length / (Ribs - 1f), c = chord * Taper(i), thick = 0.13f * Taper(i);
+                _kit.Sheet(V(x, -thick, -c * 0.35f), V(x, -thick * 0.3f, c * 0.65f), V(x, thick * 0.2f, c * 0.65f), V(x, thick, -c * 0.35f), Aluminium.Shade(0.5f));
+                if (i == Ribs - 1) continue;
+                float x1 = x + length / (Ribs - 1f), c1 = chord * Taper(i + 1), t1 = 0.13f * Taper(i + 1);
+                foreach (float s in new[] { -1f, 1f })
+                    if (!Chance(0.4f)) _kit.Sheet(V(x, s * thick, -c * 0.35f), V(x1, s * t1, -c1 * 0.35f), V(x1, s * t1 * 0.25f, c1 * 0.65f), V(x, s * thick * 0.25f, c * 0.65f), Olive.Shade(R(0.8f, 1.2f)));
+            }
+            foreach (float z in new[] { -0.33f, 0.3f }) _kit.Beam(V(-length * 0.5f, 0f, chord * z), V(length * 0.5f, 0f, chord * z * 0.55f), 0.05f, Aluminium.Shade(0.45f));
+        }
+
+        /// <summary>An engine and a crumpled wing, dug into the larger rubble heap without leaving its block.</summary>
+        private static void DeadEngine(Vector3 s)
+        {
+            Matrix4x4 heap = _kit.At;
+            Radial(heap * Matrix4x4.TRS(V(-s.x * 0.24f, s.y - 0.55f, 0f), Quaternion.Euler(0f, 74f, 16f), Vector3.one * 0.9f), 0.6f, false);
+            _kit.At = heap * Matrix4x4.TRS(V(s.x * 0.14f, s.y * 0.72f, 0f), Quaternion.Euler(62f, 4f, 11f), Vector3.one);
+            Wing(3.6f, 1.2f);
+            _kit.At = heap;
+        }
+
         private static void Leaf(Vector3 foot, bool alongY, float width)
         {
             Vector3 size = alongY ? V(0.07f, 5.1f, width) : V(width, 5.1f, 0.07f);

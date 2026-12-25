@@ -159,8 +159,8 @@ namespace DinoHunt.View
                     lamp.transform.position = FallenBaseMap.ToWorld(x, p.z, p.y - 0.2f);
                     lamp.type = LightType.Point;
                     lamp.color = new Color(1f, 0.62f, 0.30f);
-                    lamp.range = p.y > 4f ? 26f : 15f;
-                    lamp.intensity = p.y > 4f ? 26f : 9f;
+                    lamp.range = p.y > 4f ? 30f : 16f;
+                    lamp.intensity = p.y > 4f ? 36f : 11f;
                     lamp.shadows = LightShadows.None;
                     lamp.gameObject.AddComponent<LampFlicker>().Seed = 3 * (i / 2) + 1; // twins flicker alike
                     i++;

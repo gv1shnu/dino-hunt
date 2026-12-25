@@ -278,31 +278,91 @@ namespace DinoHunt.View
             _kit.Mirror = true;
         }
 
+        private static readonly float[] HullRows = { -1.2f, -0.5f, 0.1f, 0.7f, 1.4f, 2.4f, 3.4f, 4.5f, 5.3f, 6f };
+
+        /// <summary>How far the ship's side swells beyond its wall at a height.</summary>
+        private static float HullOut(float h) =>
+            h < 1.4f ? 0.03f + 0.39f * Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow((1.4f - h) / 2.6f, 2f)))
+                     : 0.42f + 0.5f * Mathf.Sin(Mathf.Clamp01((h - 1.4f) / 3.6f) * Mathf.PI * 0.5f) - 0.12f * Mathf.Clamp01(h - 5f);
+
+        /// <summary>Cuts a stretch of the ship's side short where a hole leads through it. False when nothing is left.</summary>
+        private static bool BesideHole(bool sea, ref float x0, ref float x1)
+        {
+            float from = sea ? 79f : 80.5f, to = sea ? 81.5f : 83.5f;
+            if (x0 < from) x1 = Mathf.Min(x1, from);
+            else x0 = Mathf.Max(x0, to);
+            return x1 - x0 > 0.05f;
+        }
+
         private static void Shipwreck()
         {
             Rect r = FallenBaseMap.Ship;
             const float Top = 4.5f, Rail = 6f;
             float mid = FallenBaseMap.Middle;
 
-            // Outer plating leans out above head height, on both sides, with its holes left open.
+            // The side of a real hull: rounded in at the bilge, fullest at the deck, drawn in a little to the rail. Up to head
+            // height it swells no further than the strip along the wall that nobody can walk in.
             foreach (bool sea in new[] { false, true })
             {
                 float y = sea ? r.yMax : r.yMin, out_ = sea ? 1f : -1f;
                 for (float x = r.xMin; x < mid - 0.01f; x += 1.5f)
                 {
-                    bool gap = sea ? x > 78.5f && x < 81f : x > 80f && x < 83f;
-                    Skin plate = HullPlate.Shade(R(0.8f, 1.2f));
-                    if (!(x < 77f && Chance(0.6f)))
+                    bool gap = sea ? x > 78.5f && x < 81f : x > 80f && x < 83f, torn = x < 77f;
+                    float shade = R(0.88f, 1.12f);
+                    for (int k = 0; k + 1 < HullRows.Length; k++)
                     {
-                        Vector3 a = V(x, 2.4f, y + out_ * 0.02f), b = V(x + 1.5f, 2.4f, y + out_ * 0.02f);
-                        Vector3 c = V(x + 1.5f, Top, y + out_ * 0.45f), d = V(x, Top, y + out_ * 0.45f);
-                        if (!gap || Chance(0.5f)) _kit.Sheet(a, b, c, d, plate);
-                        if (!Chance(0.18f)) _kit.Sheet(d, c, V(x + 1.5f, Rail, y + out_ * 0.7f), V(x, Rail, y + out_ * 0.7f), plate.Shade(0.9f));
+                        float h0 = HullRows[k], h1 = HullRows[k + 1];
+                        float x0 = x, x1 = x + 1.5f;
+                        if (h0 < 2.4f && !BesideHole(sea, ref x0, ref x1) || h0 >= 2.4f && Chance(gap ? 0.5f : torn ? 0.45f : h0 >= Top ? 0.18f : 0.05f)) continue;
+                        Vector3 P(float at, float h) => V(at, h, y + out_ * HullOut(h));
+                        Vector3 N(float h) => V(0f, -(HullOut(h + 0.1f) - HullOut(h - 0.1f)) * 5f, out_);
+                        // Below the old waterline the paint was red.
+                        Skin plate = h1 < 1.5f ? new Skin(SurfaceKind.Steel, 0.15f * shade, 0.055f * shade, 0.038f * shade, 0.3f) : HullPlate.Shade(shade * R(0.92f, 1.1f));
+                        Vector3 a = P(x0, h0), b = P(x1, h0), c = P(x1, h1), d = P(x0, h1);
+                        _kit.Curved(a, b, c, d, N(h0), N(h0), N(h1), N(h1), plate);
+                        Vector3 thick = V(0f, 0f, -out_ * 0.03f);
+                        _kit.Curved(a + thick, b + thick, c + thick, d + thick, -N(h0), -N(h0), -N(h1), -N(h1), HullInside);
                     }
-                    if (!gap) _kit.Block(x, -0.8f, sea ? y - 0.62f : y + 0.4f, 0.14f, Top + 0.8f, 0.22f, HullInside); // frames inside
-                    if (!gap) _kit.Block(x, -1f, y + (sea ? 0f : -0.05f), 1.5f, 3.4f, 0.05f, plate);
+                    if (gap) continue;
+                    // A frame every plate, curving in under the deck, all above head height.
+                    _kit.Block(x, -0.8f, sea ? y - 0.62f : y + 0.4f, 0.14f, Top + 0.8f, 0.22f, HullInside);
+                    Vector3 from = V(x + 0.07f, 2.75f, y - out_ * 0.6f);
+                    for (int k = 1; k <= 4; k++)
+                    {
+                        float angle = k / 4f * Mathf.PI * 0.5f;
+                        Vector3 to = V(x + 0.07f, 2.75f + Mathf.Sin(angle) * 1.65f, y - out_ * (0.6f + (1f - Mathf.Cos(angle)) * 1.5f));
+                        _kit.Beam(from, to, 0.13f, HullInside.Shade(1.2f));
+                        from = to;
+                    }
                 }
-                _kit.Tube(V(r.xMin + 2f, Rail, y + out_ * 0.7f), V(mid, Rail, y + out_ * 0.7f), 0.07f, 0.07f, 6, Iron);
+                foreach (float h in new[] { 1.5f, Top }) // the rubbing strakes
+                    for (float x = r.xMin; x < mid - 0.01f; x += 1.5f)
+                    {
+                        float x0 = x, x1 = x + 1.5f, z = y + out_ * (HullOut(h) + 0.02f);
+                        if (h > 2.4f || BesideHole(sea, ref x0, ref x1)) _kit.Beam(V(x0, h, z), V(x1, h, z), 0.08f, HullPlate.Shade(0.7f));
+                    }
+                _kit.Tube(V(r.xMin + 2f, Rail, y + out_ * HullOut(Rail)), V(mid, Rail, y + out_ * HullOut(Rail)), 0.07f, 0.07f, 6, Iron);
+                // The section where she broke in two: ragged plating from the wall out to the curve of her side,
+                // a frame along the curve, and the turn of the bilge inside.
+                for (int k = 0; k + 1 < HullRows.Length - 1; k++)
+                {
+                    float h0 = HullRows[k], h1 = HullRows[k + 1], x = r.xMin - 0.06f;
+                    _kit.Sheet(V(x, h0, y - out_ * 0.3f), V(x, h0, y + out_ * HullOut(h0)), V(x, h1, y + out_ * HullOut(h1)), V(x, h1, y - out_ * R(0.2f, 0.4f)), HullPlate.Shade(R(0.9f, 1.2f)));
+                }
+                for (float x = r.xMin + 0.02f; x < 85f; x += 1.5f)
+                {
+                    float x0 = x, x1 = x + 1.5f;
+                    if (!BesideHole(sea, ref x0, ref x1)) continue;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float a0 = k / 4f * Mathf.PI * 0.5f, a1 = (k + 1f) / 4f * Mathf.PI * 0.5f;
+                        Vector3 B(float a) => V(x0, 1.5f - Mathf.Sin(a) * 1.9f, y - out_ * (0.86f - Mathf.Cos(a) * 0.4f));
+                        _kit.Beam(B(a0), B(a1), 0.12f, HullInside.Shade(1.2f));
+                        if (x < 83.4f) _kit.Curved(B(a0), B(a0) + V(x1 - x0, 0f, 0f), B(a1) + V(x1 - x0, 0f, 0f), B(a1), V(0f, Mathf.Sin(a0), -out_ * Mathf.Cos(a0)), V(0f, Mathf.Sin(a0), -out_ * Mathf.Cos(a0)), V(0f, Mathf.Sin(a1), -out_ * Mathf.Cos(a1)), V(0f, Mathf.Sin(a1), -out_ * Mathf.Cos(a1)), HullInside.Shade(1.1f));
+                    }
+                }
+                for (int k = 0; k + 1 < HullRows.Length - 1; k++)
+                    _kit.Beam(V(r.xMin, HullRows[k], y + out_ * (HullOut(HullRows[k]) - 0.08f)), V(r.xMin, HullRows[k + 1], y + out_ * (HullOut(HullRows[k + 1]) - 0.08f)), 0.17f, HullInside.Shade(1.3f));
             }
 
             // Deck beams, and what is left of the deck: light falls in through the gaps.
