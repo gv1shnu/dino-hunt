@@ -30,7 +30,7 @@ namespace DinoHunt.View
                     bool hole = Vector2.Distance(new Vector2(mid.x, mid.z), BaseDaylight.HangarHole) < 3.1f;
                     if (hole || collapsed || Chance(0.07f))
                     {
-                        if (!Chance(0.4f)) continue;
+                        if (collapsed || !Chance(0.4f)) continue;
                         // A torn sheet hangs by its upper edge.
                         bool right = t0 >= 0.5f;
                         Vector3 h0 = Arch(right ? t0 : t1, y0), h1 = Arch(right ? t0 : t1, y1), drop = V((right ? 1f : -1f) * R(0.3f, 0.9f), -R(0.9f, 1.8f), 0f);
@@ -68,7 +68,7 @@ namespace DinoHunt.View
                     _kit.Beam(i % 2 == 0 ? a : c, i % 2 == 0 ? d : b, 0.05f, Iron);
                 }
                 foreach (float x in new[] { r.xMin + 0.55f, r.xMax - 0.55f })
-                    if (!(x > r.center.x && broken)) _kit.Block(x - 0.1f, 0f, y - 0.1f, 0.2f, BaseDaylight.HangarWall + 0.4f, 0.2f, Iron);
+                    if (!(x > r.center.x && (broken || y > 16.8f && y < 21.2f)) && !(x < r.center.x && y > 16.8f && y < 23.2f)) _kit.Block(x - 0.1f, 0f, y - 0.1f, 0.2f, BaseDaylight.HangarWall + 0.4f, 0.2f, Iron);
                 if (broken) _kit.Beam(Arch(9f / Across, y, 0.4f), Arch(9f / Across, y, 0.4f) + V(2.6f, -3.2f, 0.4f), 0.11f, Iron); // snapped off
             }
             for (int k = 1; k < 7; k++) // purlins

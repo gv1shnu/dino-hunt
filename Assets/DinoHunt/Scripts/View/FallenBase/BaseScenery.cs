@@ -184,12 +184,12 @@ namespace DinoHunt.View
                 Barrel(V((i % 2 - 0.5f) * 0.78f, 0.13f, (i / 2 - 0.5f) * 0.78f), Radius, Height, i == 2 ? new Skin(SurfaceKind.Steel, 0.22f, 0.07f, 0.03f, 0.35f) : Olive);
             // One lies on top, so the stack reaches as high as its block.
             Vector3 a = V(-0.45f, 0.13f + Height + 0.33f, 0.05f);
-            _kit.Tube(a, a + V(Height, 0f, 0.08f), 0.33f, 0.33f, 14, Olive.Shade(0.8f));
+            _kit.Tube(a, a + V(Height, 0f, 0.08f), 0.33f, 0.33f, 20, Olive.Shade(0.8f));
         }
 
         private static void Barrel(Vector3 foot, float r, float h, Skin skin)
         {
-            _kit.Tube(foot, foot + V(0f, h, 0f), r, r, 14, skin);
+            _kit.Tube(foot, foot + V(0f, h, 0f), r, r, 20, skin);
             foreach (float ring in new[] { 0.02f, 0.33f, 0.66f, 0.96f })
                 _kit.Tube(foot + V(0f, h * ring, 0f), foot + V(0f, h * ring + 0.03f, 0f), r + 0.018f, r + 0.018f, 14, skin, false);
         }
@@ -219,7 +219,7 @@ namespace DinoHunt.View
                 _kit.Box(Vector3.zero, size, Chance(0.7f) ? Concrete.Shade(R(0.7f, 1f)) : Tin.Shade(0.8f));
                 _kit.At = keep;
             }
-            _kit.Lump(V(0f, s.y * 0.2f, 0f), V(s.x * 0.52f, s.y * 0.62f, s.z * 0.52f), 0.35f, 3, Stone, 12, 6);
+            _kit.Lump(Vector3.zero, V(s.x * 0.56f, s.y * 0.85f, s.z * 0.62f), 0.3f, 3, Stone, 12, 8);
             for (int i = 0; i < 5; i++)
             {
                 Vector3 a = V(R(-0.4f, 0.4f) * s.x, s.y * 0.6f, 0f);

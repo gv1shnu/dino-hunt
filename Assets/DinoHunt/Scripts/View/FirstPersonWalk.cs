@@ -7,7 +7,8 @@ namespace DinoHunt.View
 {
     /// <summary>
     /// Walk the map at eye level with nothing else going on: WASD or arrows to move, mouse to look,
-    /// Shift to walk quietly, Esc for the way back. Moves at soldier speed, so walking a lane takes as
+    /// Shift to walk quietly, Esc for the way back. Walking works at once; the mouse is captured on the
+    /// first click, because browsers allow it no earlier. Moves at soldier speed, so walking a lane takes as
     /// long as it does in a match. Never runs together with one.
     /// </summary>
     public sealed class FirstPersonWalk : MonoBehaviour
@@ -18,7 +19,8 @@ namespace DinoHunt.View
         private CharacterController _body;
         private Func<Vector3, float> _ground;
         private float _eyeHeight, _speed, _yaw, _pitch, _bob;
-        private GameObject _pauseMenu;
+        private GameObject _pauseMenu, _hint;
+        private bool _captured;
 
         /// <summary>Take over a camera. Sizes and speed are world units; ground is the drawn height, null = flat.</summary>
         public static FirstPersonWalk Begin(Camera camera, Vector3 start, Vector3 lookAt, float eyeHeight, float radius, float speed,
@@ -45,6 +47,7 @@ namespace DinoHunt.View
             camera.nearClipPlane = 0.12f;
             walk.BuildMenu(onLeave);
             walk.Capture(true);
+            walk._pitch = 0f;
             return walk;
         }
 
@@ -53,6 +56,9 @@ namespace DinoHunt.View
             Canvas canvas = MenuUi.CreateCanvas("WalkMenu");
             _pauseMenu = canvas.gameObject;
             RectTransform panel = MenuUi.Box(canvas.transform, "Panel", MenuUi.Middle, Vector2.zero, new Vector2(420f, 230f), new Color(0.06f, 0.07f, 0.09f, 0.92f));
+            _hint = MenuUi.Box(MenuUi.CreateCanvas("WalkHint").transform, "Hint", MenuUi.BottomMiddle, new Vector2(0f, 34f), new Vector2(620f, 48f), new Color(0.05f, 0.06f, 0.08f, 0.72f)).gameObject;
+            MenuUi.Label(_hint.transform, "Text", Vector2.zero, new Vector2(610f, 40f), "WASD to walk   |   click, then move the mouse to look   |   Esc for the menu", 17, Color.white);
+
             MenuUi.Label(panel, "Help", new Vector2(0f, 72f), new Vector2(390f, 60f), "WASD to walk, mouse to look\nShift to walk quietly, Esc for this menu", 16, Color.white);
             MenuUi.Button(panel, "KeepWalking", MenuUi.Middle, new Vector2(0f, 5f), new Vector2(240f, 46f), "WALK", 18, () => Capture(true));
             MenuUi.Button(panel, "BackToSetupButton", MenuUi.Middle, new Vector2(0f, -58f), new Vector2(240f, 46f), "BACK TO SETUP", 18, () =>
@@ -66,6 +72,7 @@ namespace DinoHunt.View
         {
             Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !on;
+            _captured = false;
             _pauseMenu.SetActive(!on);
         }
 
@@ -74,13 +81,18 @@ namespace DinoHunt.View
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
 
-            // A browser gives the mouse back on Esc by itself, so follow the lock rather than the key.
-            if (kb.escapeKey.wasPressedThisFrame) Capture(false);
-            if (Cursor.lockState != CursorLockMode.Locked && !_pauseMenu.activeSelf && Time.frameCount % 30 == 0) Capture(false);
+            Mouse mouse = Mouse.current;
+            bool locked = Cursor.lockState == CursorLockMode.Locked, paused = _pauseMenu.activeSelf;
+            // A browser gives the mouse back on Esc by itself, so follow the lock as well as the key.
+            if (kb.escapeKey.wasPressedThisFrame || _captured && !locked) Capture(false);
+            else if (!paused && !locked && mouse != null && mouse.leftButton.wasPressedThisFrame) Capture(true);
+            _captured = locked && !_pauseMenu.activeSelf;
+            if (_captured && _hint.activeSelf) _hint.SetActive(false);
 
-            if (!_pauseMenu.activeSelf && Mouse.current != null)
+            // Without the lock, dragging still looks around.
+            if (!_pauseMenu.activeSelf && mouse != null && (_captured || mouse.leftButton.isPressed))
             {
-                Vector2 look = Mouse.current.delta.ReadValue() * LookSensitivity;
+                Vector2 look = Vector2.ClampMagnitude(mouse.delta.ReadValue(), 200f) * LookSensitivity;
                 _yaw += look.x;
                 _pitch = Mathf.Clamp(_pitch - look.y, -85f, 85f);
             }

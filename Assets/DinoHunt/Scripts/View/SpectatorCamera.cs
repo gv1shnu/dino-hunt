@@ -28,6 +28,7 @@ namespace DinoHunt.View
         /// <summary>Show the scene's sky behind the arena instead of a plain dark colour.</summary>
         [System.NonSerialized] public bool ShowSky;
 
+        private Pose? _view;
         private Camera _camera;
         private Vector3 _center;
         private float _farExtent;
@@ -40,6 +41,13 @@ namespace DinoHunt.View
             _center = center;
             _farExtent = Mathf.Max(halfX, halfZ); // keep the far clip generous enough to still render distant structures
             _framed = true;
+            Apply();
+        }
+
+        /// <summary>Look at the map from one fixed spot instead, behind the setup screen. Null = back to the framing.</summary>
+        public void HoldView(Pose? view)
+        {
+            _view = view;
             Apply();
         }
 
@@ -65,6 +73,12 @@ namespace DinoHunt.View
 
             transform.position = _center - forward * distance;
             transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
+
+            if (_view.HasValue)
+            {
+                transform.SetPositionAndRotation(_view.Value.position, _view.Value.rotation);
+                _camera.fieldOfView = 58f;
+            }
 
             _camera.nearClipPlane = 0.3f;
             _camera.farClipPlane = ShowSky ? 3000f : distance * 2f + _farExtent + 100f;

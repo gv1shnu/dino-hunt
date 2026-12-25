@@ -93,14 +93,25 @@ namespace DinoHunt.View
             if (!useConfigSeed) config.seed = MatchSeed.FromTime(DateTime.UtcNow.Ticks);
 
             _camera = GetOrCreateCamera();
-            layout.map = MatchSetupPrefs.LoadMap();
+            layout.map = WalkRequested ? ArenaMap.FallenBase : MatchSetupPrefs.LoadMap();
             BuildArena();
             // Off until the match starts, so clicking the setup screen doesn't drag the view. Added
             // now because the web page messages it as soon as the cursor enters the canvas.
             _camera.gameObject.AddComponent<FreeCameraController>().enabled = false;
 
+            if (WalkRequested)
+            {
+                WalkMap(MatchSetupPrefs.Load());
+                return;
+            }
             MatchSetupScreen.Show(MatchSetupPrefs.Load(), layout.map, StartMatch, ChangeMap, WalkMap);
         }
+
+        // "?walk" in the web address or -walk on the command line goes straight into the fallen base on foot,
+        // once: BACK TO SETUP then shows the setup screen as usual.
+        private static bool _walked;
+        private static bool WalkRequested => !_walked &&
+            (Application.absoluteURL.Contains("?walk") || Array.IndexOf(Environment.GetCommandLineArgs(), "-walk") >= 0);
 
         private void BuildArena()
         {
@@ -115,6 +126,10 @@ namespace DinoHunt.View
             _camera.ShowSky = OnBase;
             BaseLook.SetUp(_camera.GetComponent<Camera>(), OnBase);
             _camera.Frame(arena.NestCenter, arena.HalfX, arena.HalfZ);
+
+            // Behind the setup screen the base is seen from the ground, as a soldier leaving camp sees it.
+            Vector3 eye = FallenBaseMap.ToWorld(19.8f, 51.5f, 2.6f);
+            _camera.HoldView(OnBase ? new Pose(eye, Quaternion.LookRotation(FallenBaseMap.ToWorld(46f, 46.5f, 3.4f) - eye)) : (Pose?)null);
         }
 
         private bool OnBase => layout.map == ArenaMap.FallenBase;
@@ -133,6 +148,7 @@ namespace DinoHunt.View
         private void WalkMap(MatchSetup setup)
         {
             MatchSetupPrefs.Save(setup);
+            _walked = true;
             const float PersonEyes = 1.65f * FallenBaseMap.UnitsPerMetre; // both maps are played at the same scale
             FirstPersonWalk.Begin(_camera.GetComponent<Camera>(), _points.BlueBase, _points.Nest, PersonEyes, 0.8f,
                 config.agentSpeed, _points.GroundHeight, ReloadScene);
@@ -154,6 +170,7 @@ namespace DinoHunt.View
         {
             MatchSetupPrefs.Save(setup);
             config = setup.ApplyTo(config);
+            _camera.HoldView(null);
 
             // Disk logging is a desktop/editor concern. On a WebGL build the Emscripten
             // filesystem is in-memory and never synced back to the browser, so a per-event

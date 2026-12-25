@@ -119,10 +119,10 @@ namespace DinoHunt.Tests
             ArenaMap before = MatchSetupPrefs.LoadMap();
             try
             {
-                MatchSetupPrefs.SaveMap(ArenaMap.FallenBase);
-                Assert.AreEqual(ArenaMap.FallenBase, MatchSetupPrefs.LoadMap());
-                PlayerPrefs.DeleteKey(MatchSetupPrefs.MapKey);
+                MatchSetupPrefs.SaveMap(ArenaMap.Random);
                 Assert.AreEqual(ArenaMap.Random, MatchSetupPrefs.LoadMap());
+                PlayerPrefs.DeleteKey(MatchSetupPrefs.MapKey);
+                Assert.AreEqual(ArenaMap.FallenBase, MatchSetupPrefs.LoadMap(), "the fallen base is the usual map");
             }
             finally
             {

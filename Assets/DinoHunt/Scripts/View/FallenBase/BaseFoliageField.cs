@@ -207,7 +207,7 @@ namespace DinoHunt.View
             for (int i = 0; i < bushes; i++)
             {
                 Vector2 p = Outside(R, 0.8f, 9f);
-                Bush(p, R(1.2f, 3.4f), high ? 22 : 14);
+                Bush(p, R(1.6f, 4.2f), high ? 26 : 16);
             }
             for (int i = 0; i < trees; i++)
             {
@@ -239,7 +239,7 @@ namespace DinoHunt.View
                 trunks.Tube(Vector3.Lerp(foot, top, 0.5f), top, 0.22f, 0.08f, 7, bark, false);
                 Color c = Color.Lerp(new Color(0.014f, 0.030f, 0.012f), new Color(0.045f, 0.060f, 0.020f), R(0f, 1f));
                 float rhythm = R(0f, 1f), crown = height * R(0.24f, 0.33f);
-                int clusters = high ? 5 : 3, count = high ? 26 : 20;
+                int clusters = high ? 7 : 4, count = high ? 34 : 22;
                 for (int k = 0; k < clusters; k++)
                 {
                     Vector3 centre = Vector3.Lerp(foot, top, R(0.62f, 1f)) + new Vector3(R(-1f, 1f), R(-0.2f, 0.3f), R(-1f, 1f)) * crown * 0.8f;
@@ -249,7 +249,7 @@ namespace DinoHunt.View
                         Vector3 d = new Vector3(R(-1f, 1f), R(-0.5f, 1f), R(-1f, 1f)).normalized;
                         Vector3 stem = centre + Vector3.Scale(d, new Vector3(crown, crown * 0.6f, crown)) * R(0.4f, 0.8f);
                         Vector3 tip = stem + (d + Vector3.down * 0.35f).normalized * R(0.8f, 1.5f);
-                        Both(foot, rhythm + k * 0.13f, () => leaves.Leaf(stem, tip, Vector3.Cross(d, Vector3.up).normalized, R(0.28f, 0.5f), c * R(0.6f, 1.35f) * (0.7f + 0.5f * Mathf.Max(0f, d.y)), 0.5f));
+                        Both(foot, rhythm + k * 0.13f, () => leaves.Leaf(stem, tip, Vector3.Cross(d, Vector3.up).normalized, R(0.22f, 0.4f), c * R(0.6f, 1.35f) * (0.7f + 0.5f * Mathf.Max(0f, d.y)), 0.5f));
                     }
                 }
             }

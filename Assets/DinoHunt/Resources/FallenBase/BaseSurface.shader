@@ -97,7 +97,7 @@ Shader "DinoHunt/BaseSurface"
 
                 if (kind == 1) // concrete: stains running down, hairline cracks
                 {
-                    half drip = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, float2(plane.x * 0.35, plane.y * 0.03)).a;
+                    half drip = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, float2(plane.x * 0.09, plane.y * 0.03)).a;
                     albedo *= lerp(0.62, 1.12, fine.r) * lerp(1, 0.72, a.y < 0.5 ? drip : 0) * lerp(0.86, 1.05, grain.g);
                     half crack = smoothstep(0.72, 0.98, fine.b) * smoothstep(0.52, 0.72, broad.g * 0.5 + broad.r * 0.6); // only in worn patches
                     albedo *= 1 - crack * 0.55;

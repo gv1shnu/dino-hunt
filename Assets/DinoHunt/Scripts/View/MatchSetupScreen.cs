@@ -41,26 +41,25 @@ namespace DinoHunt.View
 
         private void BuildUi()
         {
-            RectTransform panel = MenuUi.Box(transform, "Panel", MenuUi.Middle, Vector2.zero, new Vector2(520f, 540f), PanelColor);
+            // To the left, so the map shows beside it.
+            RectTransform panel = MenuUi.Box(transform, "Panel", new Vector2(0f, 0.5f), new Vector2(40f, 0f), new Vector2(520f, 640f), PanelColor);
 
-            MenuUi.Label(panel, "Title", new Vector2(0f, 230f), new Vector2(480f, 40f), "MATCH SETUP", 30, Color.white, style: FontStyle.Bold);
-            MenuUi.Label(panel, "Subtitle", new Vector2(0f, 197f), new Vector2(480f, 24f),
+            _mapName = MenuUi.Label(panel, "MapName", new Vector2(0f, 272f), new Vector2(480f, 56f), "", 44, Color.white, style: FontStyle.Bold);
+            MenuUi.Label(panel, "Subtitle", new Vector2(0f, 230f), new Vector2(480f, 24f),
                 "Blue and Red soldiers raid one raptor family's nest", 15, Muted);
+            MenuUi.Button(panel, "WalkButton", MenuUi.Middle, new Vector2(0f, 176f), new Vector2(440f, 62f), "WALK THE MAP", 26, WalkMap, StartColor);
+            MenuUi.Button(panel, "MapButton", MenuUi.Middle, new Vector2(0f, 118f), new Vector2(440f, 34f), "Other map", 15, NextMap);
 
-            MenuUi.Label(panel, "Map", new Vector2(-120f, 143f), new Vector2(220f, 26f), "Map", 20, Color.white, TextAnchor.MiddleLeft);
-            _mapName = MenuUi.Button(panel, "MapButton", MenuUi.Middle, new Vector2(133f, 143f), new Vector2(172f, 46f), "", 18, NextMap)
-                .GetComponentInChildren<Text>();
-
-            _soldiers = AddStepper(panel, 78f, "Soldiers per team", MatchSetup.MinSoldiersPerTeam, MatchSetup.MaxSoldiersPerTeam,
+            _soldiers = AddStepper(panel, 52f, "Soldiers per team", MatchSetup.MinSoldiersPerTeam, MatchSetup.MaxSoldiersPerTeam,
                 step => new MatchSetup(_setup.SoldiersPerTeam + step, _setup.Eggs, _setup.Raptors));
-            _eggs = AddStepper(panel, 18f, "Eggs", MatchSetup.MinEggs, MatchSetup.MaxEggs,
+            _eggs = AddStepper(panel, -8f, "Eggs", MatchSetup.MinEggs, MatchSetup.MaxEggs,
                 step => new MatchSetup(_setup.SoldiersPerTeam, _setup.Eggs + step, _setup.Raptors));
-            _raptors = AddStepper(panel, -42f, "Raptors", MatchSetup.MinRaptors, MatchSetup.MaxRaptors,
+            _raptors = AddStepper(panel, -68f, "Raptors", MatchSetup.MinRaptors, MatchSetup.MaxRaptors,
                 step => new MatchSetup(_setup.SoldiersPerTeam, _setup.Eggs, _setup.Raptors + step));
 
-            Button start = MenuUi.Button(panel, "StartButton", MenuUi.Middle, new Vector2(0f, -140f), new Vector2(260f, 56f),
-                "START MATCH", 22, StartMatch, StartColor);
-            MenuUi.Button(panel, "WalkButton", MenuUi.Middle, new Vector2(0f, -210f), new Vector2(260f, 42f), "WALK THE MAP", 16, WalkMap);
+            Button start = MenuUi.Button(panel, "StartButton", MenuUi.Middle, new Vector2(0f, -170f), new Vector2(440f, 56f),
+                "WATCH AN AI MATCH", 20, StartMatch);
+            MenuUi.Label(panel, "MatchNote", new Vector2(0f, -218f), new Vector2(480f, 24f), "Seen from above for now. The counts are for matches.", 13, Muted);
             EventSystem.current.SetSelectedGameObject(start.gameObject); // Enter starts straight away
         }
 
@@ -84,7 +83,7 @@ namespace DinoHunt.View
 
         private void Refresh()
         {
-            _mapName.text = _map == ArenaMap.FallenBase ? "Fallen base" : "Random arena";
+            _mapName.text = _map == ArenaMap.FallenBase ? "FALLEN BASE" : "RANDOM ARENA";
             _soldiers.Show(_setup.SoldiersPerTeam);
             _eggs.Show(_setup.Eggs);
             _raptors.Show(_setup.Raptors);
