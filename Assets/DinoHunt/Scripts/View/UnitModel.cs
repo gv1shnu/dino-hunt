@@ -24,6 +24,9 @@ namespace DinoHunt.View
         [Tooltip("Material for the whole model. Empty = the ones it came with.")]
         public Material material;
 
+        [Tooltip("Material for the parts whose name ends in Details. Empty = the same as the rest.")]
+        public Material detailMaterial;
+
         [Tooltip("Looping idle clip.")]
         public AnimationClip idle;
 
@@ -76,7 +79,7 @@ namespace DinoHunt.View
         private readonly AnimationClipPlayable[] _once = new AnimationClipPlayable[3]; // action, lunge, death
         private int _playing = -1;
         private float _playingTime, _playingWeight;
-        private float _moveWeight;
+        private float _moveWeight, _stride;
         private Vector3 _lastPos;
         private float _speed;
 
@@ -101,7 +104,8 @@ namespace DinoHunt.View
                 foreach (var r in go.GetComponentsInChildren<Renderer>(true))
                 {
                     var all = new Material[r.sharedMaterials.Length];
-                    Array.Fill(all, slot.material);
+                    bool detail = slot.detailMaterial != null && r.name.EndsWith("Details");
+                    Array.Fill(all, detail ? slot.detailMaterial : slot.material);
                     r.sharedMaterials = all;
                 }
 
@@ -167,7 +171,13 @@ namespace DinoHunt.View
             var output = AnimationPlayableOutput.Create(_graph, "Anim", animator);
             output.SetSourcePlayable(_mixer);
             // Desync identical units so a squad doesn't run in lockstep.
-            if (_move.IsValid() && slot.move.length > 0f)
+            _stride = UnityEngine.Random.value;
+            if (_stalk.IsValid() && _move.IsValid())
+            {
+                _stalk.SetSpeed(0);
+                _move.SetSpeed(0);
+            }
+            else if (_move.IsValid() && slot.move.length > 0f)
                 _move.SetTime(UnityEngine.Random.value * slot.move.length);
             _graph.Play();
         }
@@ -221,9 +231,18 @@ namespace DinoHunt.View
             float targetMove = _move.IsValid() ? Mathf.Clamp01(_speed / (slowest * 0.3f)) : 0f;
             if (!_idle.IsValid()) targetMove = 1f;
             _moveWeight = Mathf.MoveTowards(_moveWeight, targetMove, dt * BlendRate * 0.5f);
-            float run = _stalk.IsValid() ? Mathf.InverseLerp(_stalkSpeed * 1.25f, Mathf.Lerp(_stalkSpeed, _clipSpeed, 0.6f), _speed) : 1f;
-            if (_move.IsValid()) _move.SetSpeed(StrideRate(_clipSpeed));
-            if (_stalk.IsValid()) _stalk.SetSpeed(StrideRate(_stalkSpeed));
+            float run = _stalk.IsValid() ? Mathf.InverseLerp(_stalkSpeed, _clipSpeed, _speed) : 1f;
+            if (_stalk.IsValid() && _move.IsValid())
+            {
+                // Both gaits keep step: one place in the stride for the two of them, moved on by the ground
+                // covered. So a pace between a stalk and a run is a true mixture, and the feet do not slide.
+                float walkLength = _slot.stalk.length, runLength = _slot.move.length;
+                float stride = Mathf.Lerp(_stalkSpeed * walkLength, _clipSpeed * runLength, run);
+                _stride = Mathf.Repeat(_stride + _speed * dt / Mathf.Max(0.01f, stride), 1f);
+                _stalk.SetTime(_stride * walkLength);
+                _move.SetTime(_stride * runLength);
+            }
+            else if (_move.IsValid()) _move.SetSpeed(StrideRate(_clipSpeed));
 
             if (_playing >= 0)
             {

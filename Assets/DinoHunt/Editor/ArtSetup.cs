@@ -10,7 +10,7 @@ namespace DinoHunt.Editor
     /// One-click wiring of the models into the Arena scene's Bootstrap: picks the clips by name and
     /// auto-scales each model so it occupies roughly the same footprint as the greybox capsule it
     /// replaces. Re-runnable after re-importing art.
-    /// Our own raptor goes in as <see cref="OwnRaptorPath"/> with Raptor.png beside it; once that file has
+    /// Our own raptor goes in as <see cref="OwnRaptorPath"/> with its two textures beside it; once that file has
     /// every clip it takes the place of the borrowed Quaternius one (CC0, via poly.pizza).
     /// </summary>
     public static class ArtSetup
@@ -20,14 +20,13 @@ namespace DinoHunt.Editor
         private const string RaptorPath = "Assets/DinoHunt/Art/Velociraptor.glb";
 
         public const string OwnRaptorPath = "Assets/DinoHunt/Art/Raptor/Raptor.fbx";
-        private const string OwnRaptorTexture = "Assets/DinoHunt/Art/Raptor/Raptor.png";
-        private const string OwnRaptorNormals = "Assets/DinoHunt/Art/Raptor/Raptor_Normal.png"; // optional
-        private const string OwnRaptorMaterial = "Assets/DinoHunt/Art/Raptor/Raptor.mat";
+        private const string OwnRaptorTexture = "Assets/DinoHunt/Art/Raptor/raptor_color.png";
+        private const string OwnRaptorNormals = "Assets/DinoHunt/Art/Raptor/raptor_normal.png";
         private static readonly string[] OwnRaptorClips = { "Idle", "Stalk", "Run", "Bite", "Lunge", "Death" };
 
-        // Ground the feet cover at normal playback, in metres a second on a raptor 5 m long. These are also
-        // the speeds raptors stalk and charge at.
-        private const float RaptorLengthMetres = 5f, OwnStalkSpeed = 4f, OwnRunSpeed = 11f;
+        // Ground the feet cover at normal playback, in metres a second on a raptor 5 m long: 0.30 of its length in
+        // the 40 frames of a stalking stride, 0.925 in the 16 of a running one. UnitModel mixes them for paces between.
+        private const float RaptorLengthMetres = 5f, OwnStalkSpeed = 0.30f * 5f * 30f / 40f, OwnRunSpeed = 0.925f * 5f * 30f / 16f;
 
         [MenuItem("DinoHunt/Setup Art Models")]
         public static void Run()
@@ -58,7 +57,8 @@ namespace DinoHunt.Editor
                 Fill(raptor, OwnRaptorPath, idle: "Idle", move: "Run", action: "Bite",
                      targetHeight: 0f, targetLength: length, moveClipSpeed: OwnRunSpeed * perMetre, tintFilter: "");
                 FillExtras(raptor, OwnRaptorPath, "Stalk", OwnStalkSpeed * perMetre, "Lunge", "Death");
-                raptor.FindPropertyRelative("material").objectReferenceValue = MakeRaptorMaterial();
+                raptor.FindPropertyRelative("material").objectReferenceValue = MakeRaptorMaterial("Raptor", 0.35f);
+                raptor.FindPropertyRelative("detailMaterial").objectReferenceValue = MakeRaptorMaterial("RaptorDetails", 0.75f); // claws, teeth, mouth
             }
             else
             {
@@ -67,6 +67,7 @@ namespace DinoHunt.Editor
                      targetHeight: 0f, targetLength: length, moveClipSpeed: 30f, tintFilter: "");
                 FillExtras(raptor, RaptorPath, "Velociraptor_Walk", 14f, null, "Velociraptor_Death");
                 raptor.FindPropertyRelative("material").objectReferenceValue = null;
+                raptor.FindPropertyRelative("detailMaterial").objectReferenceValue = null;
             }
 
             // The soldier FBX bundles every weapon in the kit on its hand bone; keep only the AK.
@@ -100,16 +101,17 @@ namespace DinoHunt.Editor
             slot.FindPropertyRelative("death").objectReferenceValue = FindClip(clips, death);
         }
 
-        private static Material MakeRaptorMaterial()
+        private static Material MakeRaptorMaterial(string name, float smoothness)
         {
-            var m = AssetDatabase.LoadAssetAtPath<Material>(OwnRaptorMaterial);
+            string path = $"Assets/DinoHunt/Art/Raptor/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)
             {
                 m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                AssetDatabase.CreateAsset(m, OwnRaptorMaterial);
+                AssetDatabase.CreateAsset(m, path);
             }
             m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(OwnRaptorTexture));
-            m.SetFloat("_Smoothness", 0.35f);
+            m.SetFloat("_Smoothness", smoothness);
             var normals = AssetDatabase.LoadAssetAtPath<Texture2D>(OwnRaptorNormals);
             m.SetTexture("_BumpMap", normals);
             if (normals != null) m.EnableKeyword("_NORMALMAP"); else m.DisableKeyword("_NORMALMAP");
@@ -209,7 +211,7 @@ namespace DinoHunt.Editor
         {
             if (!assetPath.StartsWith(Folder)) return;
             var importer = (TextureImporter)assetImporter;
-            if (assetPath.EndsWith("_Normal.png")) importer.textureType = TextureImporterType.NormalMap;
+            if (assetPath.EndsWith("_normal.png")) importer.textureType = TextureImporterType.NormalMap;
             importer.maxTextureSize = 2048;
         }
     }

@@ -156,6 +156,9 @@ namespace DinoHunt.View
                 float angle = i / (float)setup.Eggs * Mathf.PI * 2f;
                 MakeEgg(_arenaRoot, _points.Nest + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (_points.NestRadius * 0.45f));
             }
+            if (OnBase)
+                WalkRaptors.Show(raptorModel, RaptorSize, config.raptorSpeed, config.raptorChargeSpeed,
+                    new NavMeshPathfinder(NavClearance * 2f, _navAgentType), OnGround);
             const float PersonEyes = 1.65f * FallenBaseMap.UnitsPerMetre; // both maps are played at the same scale
             FirstPersonWalk.Begin(_camera.GetComponent<Camera>(), _points.BlueBase, _points.Nest, PersonEyes, 0.8f,
                 config.agentSpeed, _points.GroundHeight, captureNow, ReloadScene);
