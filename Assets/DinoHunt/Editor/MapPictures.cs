@@ -66,9 +66,13 @@ namespace DinoHunt.Editor
             Stand("Character_Soldier", 38f, 42.4f, 250f, 1.8f, new Color(1f, 0.3f, 0.28f));
             Stand("Character_Soldier", 58f, 41.5f, 250f, 1.8f, new Color(0.25f, 0.5f, 1f));
             Stand("Velociraptor", 33f, 35.4f, 260f, 1.85f, null);
+            Stand("Velociraptor", 60f, 14f, 200f, 1.85f, null);
             camera.transform.position = FallenBaseMap.ToWorld(18f, 42.4f, 1.65f);
             camera.transform.LookAt(FallenBaseMap.ToWorld(60f, 40f, 1.4f));
             Shoot(camera, Path.Combine(folder, "distances.png"));
+            camera.transform.position = FallenBaseMap.ToWorld(47.5f, 21.5f, 1.65f);
+            camera.transform.LookAt(FallenBaseMap.ToWorld(60f, 15f, 1.4f));
+            Shoot(camera, Path.Combine(folder, "raptor-in-hangar.png"));
 
             camera.transform.position = FallenBaseMap.ToWorld(90f, -28f, 78f);
             camera.transform.LookAt(FallenBaseMap.ToWorld(90f, 45f, 0f));
