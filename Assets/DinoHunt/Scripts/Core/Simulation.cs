@@ -594,6 +594,7 @@ namespace DinoHunt.Core
 
                 if (d <= Config.clawRange)
                 {
+                    r.Committed = true; // within reach of its prey, it is done hiding
                     if (r.AttackCooldown <= 0f)
                     {
                         r.AttackCooldown = Config.raptorAttackInterval;
@@ -873,6 +874,10 @@ namespace DinoHunt.Core
             }
 
             agent.DeliveryTimer = 0f;
+
+            // Standing where an egg was reported settles it: it is picked up below, or it is gone.
+            if ((agent.Position - agent.HeardEggPos).sqrMagnitude <= Config.pickupRadius * Config.pickupRadius)
+                agent.HeardEggAt = double.NegativeInfinity;
 
             // Grab from the nest.
             if ((agent.Position - _points.Nest).sqrMagnitude <= Config.grabRadius * Config.grabRadius)

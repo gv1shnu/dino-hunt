@@ -129,7 +129,13 @@ namespace DinoHunt.Sim
             }
 
             // ---- self-preservation ----
-            if (wounded || outnumbered)
+            //
+            // Being hurt alone is not a reason to retreat: nothing at base heals, only a delivery does.
+            // A hurt soldier who withdrew with nobody after it never came out again, and the match
+            // stalled until the timer. A distant screech does not count either, because the raptors
+            // screech all match long and would keep it at home just the same.
+            bool threatened = enemy != null || raptorVisible || w.HasFreshEnemyReport(a);
+            if ((wounded && threatened) || outnumbered)
             {
                 float s = p.caution * 1.8f * (1f - hf) + p.caution * 1.2f * pressure;
                 if (carrying) s *= 0.5f; // the egg is the priority; DeliverEgg already handles fleeing home

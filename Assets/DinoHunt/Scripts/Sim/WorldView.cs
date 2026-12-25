@@ -63,8 +63,14 @@ namespace DinoHunt.Sim
         /// <summary>True if this agent was told about an enemy recently enough to still act on it.</summary>
         public bool HasFreshEnemyReport(Agent self) => _now - self.HeardEnemyAt <= RadioMemorySeconds;
 
-        /// <summary>True if this agent was told about a dropped egg recently enough to still act on it.</summary>
-        public bool HasFreshEggReport(Agent self) => _now - self.HeardEggAt <= RadioMemorySeconds;
+        /// <summary>
+        /// True if this agent was told about a dropped egg recently enough to still act on it. Once the
+        /// nest is empty the dropped eggs are all that is left to win, so the last report is kept until
+        /// the agent has been to look. It stays a report: where the egg was, not where it is now.
+        /// </summary>
+        public bool HasFreshEggReport(Agent self) =>
+            _now - self.HeardEggAt <= RadioMemorySeconds
+            || (!double.IsNegativeInfinity(self.HeardEggAt) && !AnyEggInNest());
 
         /// <summary>A screech went off at a position — heard within earshot regardless of facing or cover.</summary>
         public void RaiseRaptorAlert(Vector3 pos, double now, float alertSeconds, float radius)
