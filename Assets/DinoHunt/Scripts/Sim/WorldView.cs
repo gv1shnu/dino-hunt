@@ -15,8 +15,6 @@ namespace DinoHunt.Sim
     /// </summary>
     public sealed class WorldView
     {
-        private const float EyeHeight = 1.2f;
-
         public readonly IReadOnlyList<Agent> Agents;
         public readonly IReadOnlyList<Raptor> Raptors;
         public readonly IReadOnlyList<Egg> Eggs;
@@ -101,7 +99,7 @@ namespace DinoHunt.Sim
                 if (cos < _fovCosHalfAngle) return false;
             }
 
-            return _los.CanSee(self.Position + Vector3.up * EyeHeight, targetPos + Vector3.up * EyeHeight);
+            return _los.CanSee(Points.Eye(self.Position), Points.Eye(targetPos));
         }
 
         public Vector3 OwnBase(Agent a) => a.Team == Team.Blue ? Points.BlueBase : Points.RedBase;

@@ -68,6 +68,9 @@ namespace DinoHunt.Sim
         public Vector3 HeardEggPos;
         public double HeardEggAt = double.NegativeInfinity;
 
+        /// <summary>Which way to the nest this soldier takes on the current trip. -1 = the map has no lanes.</summary>
+        public int Lane = -1;
+
         public Vector3 Destination;
 
         /// <summary>Current path corners (from the pathfinder) and the index of the next corner to reach.</summary>

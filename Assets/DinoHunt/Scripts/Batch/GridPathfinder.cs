@@ -18,7 +18,7 @@ namespace DinoHunt.Batch
     /// are internally consistent and reproducible, which is what research requires; they are not
     /// claimed to be step-for-step identical to a rendered match.
     /// </summary>
-    public sealed class GridPathfinder : IPathfinder
+    public sealed class GridPathfinder : IPathfinder, IGroundCheck
     {
         private readonly float _cell;
         private readonly float _originX, _originZ;
@@ -34,8 +34,11 @@ namespace DinoHunt.Batch
         private readonly int[] _region; // connected walkable area each open cell belongs to
         private readonly MinHeap _open;
 
-        public GridPathfinder(IReadOnlyList<ArenaBox> boxes, ArenaLayout layout, float cellSize = 4f, float agentRadius = 4f)
+        public GridPathfinder(IReadOnlyList<ArenaBox> boxes, ArenaLayout layout, float cellSize = 0f, float agentRadius = 0f)
         {
+            // 0 = what the map calls for: open ground or doors and trenches.
+            if (cellSize <= 0f) cellSize = ArenaGeometry.GridCell(layout);
+            if (agentRadius <= 0f) agentRadius = ArenaGeometry.Clearance(layout);
             _cell = cellSize;
             // The walkable ground is the square ArenaBuilder lays, wider than the field itself: units can
             // go round the outside. A whole number of cells either side of the centre line mirrors the
@@ -58,6 +61,7 @@ namespace DinoHunt.Batch
             // half a cell away, so keep agentRadius above that or a route can graze a block.
             for (int i = 0; i < boxes.Count; i++)
             {
+                if (boxes[i].IsOverhead) continue; // a door frame's top: walk under it
                 Vector3 mn = boxes[i].Min, mx = boxes[i].Max;
                 int x0 = ClampX(Mathf.CeilToInt((mn.x - agentRadius - _originX) / _cell));
                 int x1 = ClampX(Mathf.FloorToInt((mx.x + agentRadius - _originX) / _cell));
@@ -66,7 +70,8 @@ namespace DinoHunt.Batch
 
                 for (int z = z0; z <= z1; z++)
                     for (int x = x0; x <= x1; x++)
-                        _blocked[z * _w + x] = true;
+                        if (boxes[i].Yaw == 0f || boxes[i].DistanceXZ(CellCenter(z * _w + x)) <= agentRadius)
+                            _blocked[z * _w + x] = true;
             }
             LabelRegions();
         }
@@ -251,6 +256,8 @@ namespace DinoHunt.Batch
             }
             outCorners.Add(raw[raw.Count - 1]);
         }
+
+        public bool IsClear(Vector3 from, Vector3 to) => Walkable(from, to);
 
         /// <summary>Sample the straight line between two points against the occupancy grid.</summary>
         private bool Walkable(Vector3 a, Vector3 b)

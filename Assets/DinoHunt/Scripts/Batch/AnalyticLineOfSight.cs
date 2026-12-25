@@ -19,16 +19,19 @@ namespace DinoHunt.Batch
         private readonly Vector3[] _min;
         private readonly Vector3[] _max;
         private readonly int _count;
+        private readonly ArenaBox[] _boxes;
 
         public AnalyticLineOfSight(IReadOnlyList<ArenaBox> boxes)
         {
             _count = boxes.Count;
             _min = new Vector3[_count];
             _max = new Vector3[_count];
+            _boxes = new ArenaBox[_count];
             for (int i = 0; i < _count; i++)
             {
                 _min[i] = boxes[i].Min;
                 _max[i] = boxes[i].Max;
+                _boxes[i] = boxes[i];
             }
         }
 
@@ -48,6 +51,13 @@ namespace DinoHunt.Batch
                 if (mx.y < sMinY || mn.y > sMaxY) continue;
                 if (mx.z < sMinZ || mn.z > sMaxZ) continue;
 
+                if (_boxes[i].Yaw != 0f)
+                {
+                    // Same test in the box's own frame. The bounds above only served as a quick reject.
+                    ArenaBox b = _boxes[i];
+                    if (SegmentHitsBox(b.ToLocal(from), b.ToLocal(to) - b.ToLocal(from), b.Size * -0.5f, b.Size * 0.5f)) return false;
+                    continue;
+                }
                 if (SegmentHitsBox(from, d, mn, mx)) return false;
             }
             return true;

@@ -9,7 +9,7 @@ namespace DinoHunt.Sim
     /// never as a mover. Deterministic on a given machine for a given baked mesh. The returned
     /// corners are handed back to the Simulation, which does the actual fixed-step movement.
     /// </summary>
-    public sealed class NavMeshPathfinder : IPathfinder
+    public sealed class NavMeshPathfinder : IPathfinder, IGroundCheck
     {
         private readonly NavMeshPath _path = new NavMeshPath();
         private readonly float _sampleRadius;
@@ -21,6 +21,9 @@ namespace DinoHunt.Sim
             _sampleRadius = sampleRadius;
             _filter = new NavMeshQueryFilter { agentTypeID = agentTypeID, areaMask = NavMesh.AllAreas };
         }
+
+        public bool IsClear(Vector3 from, Vector3 to) =>
+            NavMesh.SamplePosition(from, out var s, 0.5f, _filter) && !NavMesh.Raycast(s.position, to, out _, _filter);
 
         public bool TryFindPath(Vector3 start, Vector3 end, List<Vector3> cornersOut)
         {
