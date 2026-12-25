@@ -31,6 +31,34 @@ namespace DinoHunt.Tests
             public bool CanSee(Vector3 from, Vector3 to) => On;
         }
 
+        /// <summary>
+        /// One red soldier robs the nest while the rest of red stays home. Blue waits, shoots the
+        /// carrier once it can see it, then goes for whatever it dropped. StubBrain cannot stand in
+        /// here: it never fires.
+        /// </summary>
+        private sealed class AmbushBrain : IAgentBrain
+        {
+            public Decision Decide(Agent agent, WorldView world)
+            {
+                if (agent.CarriedEgg != null)
+                    return new Decision { Type = ActionType.DeliverEgg, Destination = world.OwnBase(agent), Intent = "carrying egg home" };
+
+                if (agent.Team == Team.Red)
+                    return agent.Id == 1
+                        ? new Decision { Type = ActionType.GrabEgg, Destination = world.Points.Nest, Intent = "going for an egg" }
+                        : new Decision { Type = ActionType.Hold, Destination = agent.Position, Intent = "holding" };
+
+                foreach (var egg in world.Eggs)
+                    if (egg.State == EggState.Dropped)
+                        return new Decision { Type = ActionType.Investigate, Destination = egg.Position, Intent = "going for the dropped egg" };
+
+                Agent carrier = world.NearestVisibleEnemyCarrier(agent, out _);
+                return carrier != null
+                    ? new Decision { Type = ActionType.Engage, TargetEnemy = carrier, Destination = carrier.Position, Intent = "shooting the carrier" }
+                    : new Decision { Type = ActionType.Hold, Destination = agent.Position, Intent = "waiting" };
+            }
+        }
+
         private static ArenaPoints Points(Vector3 blueBase, Vector3 redBase, float deliveryRadius = 12f) => new ArenaPoints
         {
             Nest = Vector3.zero,
@@ -72,8 +100,11 @@ namespace DinoHunt.Tests
 
             for (int i = 0; i < 1200; i++)
             {
+                // Only ticks that begin with the egg in hand: on the tick it is picked up, the agent
+                // has already run at full speed before the grab happens.
+                bool carryingAtStart = blue.CarriedEgg != null;
                 sim.Step();
-                if (blue.CarriedEgg != null)
+                if (carryingAtStart)
                 {
                     float moved = (blue.Position - prev).magnitude;
                     Assert.LessOrEqual(moved, cap, "a carrier must not move faster than the carry-penalty speed");
@@ -121,14 +152,20 @@ namespace DinoHunt.Tests
             var sink = new InMemoryEventSink();
             var los = new ToggleLineOfSight { On = false };
             var config = new MatchConfig { raptorCount = 0,seed = 1, teamSize = 1, eggCount = 5, rifle = FastRifle() };
-            var sim = new Simulation(config, Points(new Vector3(40, 0, 0), new Vector3(-20, 0, 0)), new StraightPathfinder(), los, sink, brain: new StubBrain());
+            var sim = new Simulation(config, Points(new Vector3(40, 0, 0), new Vector3(-60, 0, 0)), new StraightPathfinder(), los, sink, brain: new AmbushBrain());
             sim.Start();
 
-            for (int i = 0; i < 180; i++) sim.Step(); // red grabs and starts carrying
-            los.On = true;                             // blue can now see and kill the red carrier
+            var red = sim.Agents[1];
+            for (int i = 0; i < 600 && red.CarriedEgg == null; i++) sim.Step();
+            Egg carried = red.CarriedEgg;
+            Assert.IsNotNull(carried, "red should have robbed the nest");
+            los.On = true; // blue can now see and kill the red carrier
             for (int i = 0; i < 400 && sim.IsRunning; i++) sim.Step();
 
-            Assert.GreaterOrEqual(sink.Count("egg_drop"), 1, "a carrier killed by an enemy should drop its egg");
+            Assert.IsFalse(red.IsAlive, "blue should have shot the carrier");
+            Assert.AreEqual(1, sink.Count("egg_drop"), "a carrier killed by an enemy should drop its egg");
+            Assert.AreEqual(EggState.Dropped, carried.State);
+            Assert.AreEqual(red.Position, carried.Position, "the egg lies where the carrier fell");
         }
 
         [Test]
@@ -136,14 +173,14 @@ namespace DinoHunt.Tests
         {
             var sink = new InMemoryEventSink();
             var los = new ToggleLineOfSight { On = false };
-            var config = new MatchConfig { raptorCount = 0,seed = 2, teamSize = 2, eggCount = 2, pickupRadius = 10f, rifle = FastRifle() };
-            var sim = new Simulation(config, Points(new Vector3(40, 0, 0), new Vector3(-16, 0, 0), 10f), new StraightPathfinder(), los, sink, brain: new StubBrain());
+            var config = new MatchConfig { raptorCount = 0,seed = 2, teamSize = 2, eggCount = 1, rifle = FastRifle() };
+            var sim = new Simulation(config, Points(new Vector3(40, 0, 0), new Vector3(-60, 0, 0)), new StraightPathfinder(), los, sink, brain: new AmbushBrain());
             sim.Start();
 
-            for (int i = 0; i < 160; i++) sim.Step();                                           // reds grab both eggs
+            for (int i = 0; i < 600 && sim.Agents[1].CarriedEgg == null; i++) sim.Step();        // red robs the nest
             los.On = true;
-            for (int i = 0; i < 400 && sim.IsRunning && sink.Count("egg_drop") == 0; i++) sim.Step(); // kill one red carrier
-            los.On = false;                                                                     // stop before a full wipe
+            for (int i = 0; i < 400 && sim.IsRunning && sink.Count("egg_drop") == 0; i++) sim.Step(); // blue kills the carrier
+            los.On = false;                                                                     // the other red lives, so the match goes on
             for (int i = 0; i < 2000 && sim.IsRunning; i++) sim.Step();                          // a free blue takes the drop
 
             Assert.GreaterOrEqual(sink.Count("egg_stolen"), 1, "an enemy taking a dropped egg should register as a steal");
