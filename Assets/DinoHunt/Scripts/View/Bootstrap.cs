@@ -101,10 +101,10 @@ namespace DinoHunt.View
 
             if (WalkRequested)
             {
-                WalkMap(MatchSetupPrefs.Load());
+                WalkMap(MatchSetupPrefs.Load(), !Application.isEditor && Application.platform != RuntimePlatform.WebGLPlayer);
                 return;
             }
-            MatchSetupScreen.Show(MatchSetupPrefs.Load(), layout.map, StartMatch, ChangeMap, WalkMap);
+            MatchSetupScreen.Show(MatchSetupPrefs.Load(), layout.map, StartMatch, ChangeMap, setup => WalkMap(setup, true));
         }
 
         // "?walk" in the web address or -walk on the command line goes straight into the fallen base on foot,
@@ -145,13 +145,13 @@ namespace DinoHunt.View
             BuildArena();
         }
 
-        private void WalkMap(MatchSetup setup)
+        private void WalkMap(MatchSetup setup, bool captureNow)
         {
             MatchSetupPrefs.Save(setup);
             _walked = true;
             const float PersonEyes = 1.65f * FallenBaseMap.UnitsPerMetre; // both maps are played at the same scale
             FirstPersonWalk.Begin(_camera.GetComponent<Camera>(), _points.BlueBase, _points.Nest, PersonEyes, 0.8f,
-                config.agentSpeed, _points.GroundHeight, ReloadScene);
+                config.agentSpeed, _points.GroundHeight, captureNow, ReloadScene);
         }
 
         private static void ReloadScene() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);

@@ -21,10 +21,12 @@ namespace DinoHunt.View
         private float _eyeHeight, _speed, _yaw, _pitch, _bob;
         private GameObject _pauseMenu, _hint;
         private bool _captured;
+        private float _settled; // when the jump that comes with capturing the mouse is over
 
-        /// <summary>Take over a camera. Sizes and speed are world units; ground is the drawn height, null = flat.</summary>
+        /// <summary>Take over a camera. Sizes and speed are world units; ground is the drawn height, null = flat.
+        /// captureNow only after a click: a browser refuses the mouse before that, yet Unity reports it as captured.</summary>
         public static FirstPersonWalk Begin(Camera camera, Vector3 start, Vector3 lookAt, float eyeHeight, float radius, float speed,
-                                            Func<Vector3, float> ground, Action onLeave)
+                                            Func<Vector3, float> ground, bool captureNow, Action onLeave)
         {
             foreach (var other in camera.GetComponents<MonoBehaviour>())
                 if (other is SpectatorCamera || other is FreeCameraController) other.enabled = false;
@@ -46,8 +48,8 @@ namespace DinoHunt.View
             camera.fieldOfView = 68f;
             camera.nearClipPlane = 0.12f;
             walk.BuildMenu(onLeave);
-            walk.Capture(true);
-            walk._pitch = 0f;
+            walk._pauseMenu.SetActive(false);
+            if (captureNow) walk.Capture(true);
             return walk;
         }
 
@@ -73,6 +75,7 @@ namespace DinoHunt.View
             Cursor.lockState = on ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !on;
             _captured = false;
+            _settled = Time.unscaledTime + 0.15f;
             _pauseMenu.SetActive(!on);
         }
 
@@ -90,7 +93,7 @@ namespace DinoHunt.View
             if (_captured && _hint.activeSelf) _hint.SetActive(false);
 
             // Without the lock, dragging still looks around.
-            if (!_pauseMenu.activeSelf && mouse != null && (_captured || mouse.leftButton.isPressed))
+            if (!_pauseMenu.activeSelf && mouse != null && Time.unscaledTime > _settled && (_captured || mouse.leftButton.isPressed))
             {
                 Vector2 look = Vector2.ClampMagnitude(mouse.delta.ReadValue(), 200f) * LookSensitivity;
                 _yaw += look.x;
