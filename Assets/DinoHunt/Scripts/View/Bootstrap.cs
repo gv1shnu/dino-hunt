@@ -28,6 +28,9 @@ namespace DinoHunt.View
         [SerializeField] private MatchConfig config = new MatchConfig();
         [SerializeField] private ArenaLayout layout = new ArenaLayout();
 
+        [Tooltip("Replay config.seed every match instead of rolling a fresh one. Turn on to reproduce a match from its log.")]
+        [SerializeField] private bool useConfigSeed;
+
         [Tooltip("Uniform scale of the agent capsules. Bumped up so agents read from the top-down camera; purely cosmetic.")]
         [SerializeField] private float agentVisualScale = 7.5f;
 
@@ -83,6 +86,10 @@ namespace DinoHunt.View
             // Fixed timestep for all simulation. FixedUpdate now fires at exactly config.fixedDeltaTime.
             Time.fixedDeltaTime = config.fixedDeltaTime;
             Application.runInBackground = true;
+
+            // Rolled before the arena is built, because the arena and the simulation must share it. Each
+            // match reloads the scene, so this runs once per match.
+            if (!useConfigSeed) config.seed = MatchSeed.FromTime(DateTime.UtcNow.Ticks);
 
             var arena = new ArenaBuilder(layout);
             arena.Build(config.seed);

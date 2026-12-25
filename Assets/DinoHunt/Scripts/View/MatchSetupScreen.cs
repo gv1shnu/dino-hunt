@@ -12,7 +12,7 @@ namespace DinoHunt.View
     /// </summary>
     public sealed class MatchSetupScreen : MonoBehaviour
     {
-        private static readonly Color PanelColor = new Color(0.06f, 0.07f, 0.09f, 0.93f);
+        private static readonly Color PanelColor = new Color(0.06f, 0.07f, 0.09f);
         private static readonly Color Muted = new Color(0.75f, 0.75f, 0.72f);
         private static readonly Color StartColor = new Color(0.27f, 0.47f, 0.20f);
 
