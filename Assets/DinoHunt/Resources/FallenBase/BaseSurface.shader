@@ -22,6 +22,13 @@ Shader "DinoHunt/BaseSurface"
             float _Carried; // 1 = held in front of the camera: the grain stays with the thing instead of the world
             float _Sky;     // for a carried thing, how much daylight there is where it is now
         CBUFFER_END
+
+        // A carried thing is drawn in front of everything else, so a gun never pokes into the wall ahead.
+        float4 InFront(float4 clip)
+        {
+            clip.z = lerp(clip.z, clip.z * 0.1 + UNITY_NEAR_CLIP_VALUE * clip.w * 0.9, _Carried);
+            return clip;
+        }
         ENDHLSL
 
         Pass
@@ -68,7 +75,7 @@ Shader "DinoHunt/BaseSurface"
             {
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.positionCS = InFront(TransformWorldToHClip(o.positionWS));
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
                 o.color.a *= lerp(1, _Sky, _Carried);
@@ -228,7 +235,7 @@ Shader "DinoHunt/BaseSurface"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            float4 Vert(float4 p : POSITION) : SV_POSITION { return TransformObjectToHClip(p.xyz); }
+            float4 Vert(float4 p : POSITION) : SV_POSITION { return InFront(TransformObjectToHClip(p.xyz)); }
             half Frag(float4 p : SV_POSITION) : SV_Target { return p.z; }
             ENDHLSL
         }
@@ -244,7 +251,7 @@ Shader "DinoHunt/BaseSurface"
             V Vert(float4 p : POSITION, float3 n : NORMAL)
             {
                 V o;
-                o.positionCS = TransformObjectToHClip(p.xyz);
+                o.positionCS = InFront(TransformObjectToHClip(p.xyz));
                 o.normalWS = TransformObjectToWorldNormal(n);
                 return o;
             }

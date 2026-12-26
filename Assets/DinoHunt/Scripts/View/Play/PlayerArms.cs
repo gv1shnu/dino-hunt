@@ -16,6 +16,8 @@ namespace DinoHunt.View
         // muzzle inside the room the player stands in.
         private const float Closeness = 0.6f;
 
+        private const float WallReach = 2.6f; // units from the eye at which a wall begins to crowd the gun
+
         private static readonly Skin Metal = new Skin(SurfaceKind.Plain, 0.020f, 0.023f, 0.029f, 0.34f);
         private static readonly Skin Worn = new Skin(SurfaceKind.Plain, 0.085f, 0.088f, 0.092f, 0.5f);
         private static readonly Skin Polymer = new Skin(SurfaceKind.Plain, 0.034f, 0.037f, 0.042f, 0.3f);
@@ -31,6 +33,7 @@ namespace DinoHunt.View
         private bool _onlyPistol, _drawn;
         private float _raise, _flash, _kick, _kickSpeed, _bob, _pace, _slideBack;
         private Vector2 _sway;
+        private float _crowded;
 
         public static PlayerArms Attach(Transform camera, Color team)
         {
@@ -339,6 +342,11 @@ namespace DinoHunt.View
             }
             _slideBack = Mathf.MoveTowards(_slideBack, 0f, dt / 0.09f);
 
+            // Close to a wall the gun is drawn in and pointed down, as one would.
+            Transform eye = transform.parent;
+            float room = Physics.Raycast(eye.position, eye.forward, out RaycastHit wall, WallReach) ? wall.distance : WallReach;
+            _crowded = Mathf.Lerp(_crowded, 1f - Mathf.Clamp01((room - 0.6f) / (WallReach - 0.6f)), 1f - Mathf.Exp(-12f * dt));
+
             float low = 1f - Smooth(_raise), breath = Mathf.Sin(Time.time * 1.5f) * 0.0016f;
             var step = new Vector3(Mathf.Sin(_bob) * 0.013f, -Mathf.Abs(Mathf.Cos(_bob)) * 0.015f, 0f) * _pace;
             Vector3 drift = new Vector3(_sway.x, _sway.y + breath, 0f) + step;
@@ -347,8 +355,8 @@ namespace DinoHunt.View
             float tipped = reload < 0f ? 0f : Smooth(reload / 0.14f) * (1f - Smooth((reload - 0.84f) / 0.16f));
             Transform gun = _onlyPistol ? _pistol : _rifle;
             Vector3 rest = _onlyPistol ? new Vector3(0.115f, -0.150f, 0.420f) : new Vector3(0.165f, -0.205f, 0.440f);
-            gun.localPosition = rest + drift + new Vector3((_onlyPistol ? -0.030f : -0.045f) * tipped, -0.34f * low + (_onlyPistol ? -0.10f : 0.075f) * tipped + _kick * 0.05f, -_kick * 0.30f);
-            gun.localRotation = lean * Quaternion.Euler(38f * low - _kick * (_onlyPistol ? 70f : 22f) - 16f * tipped, -2.5f - 8f * tipped, (_onlyPistol ? -30f : -26f) * tipped);
+            gun.localPosition = rest + drift + new Vector3((_onlyPistol ? -0.030f : -0.045f) * tipped, -0.34f * low + (_onlyPistol ? -0.10f : 0.075f) * tipped + _kick * 0.05f - 0.05f * _crowded, -_kick * 0.30f - 0.11f * _crowded);
+            gun.localRotation = lean * Quaternion.Euler(38f * low + 13f * _crowded - _kick * (_onlyPistol ? 70f : 22f) - 16f * tipped, -2.5f - 8f * tipped, (_onlyPistol ? -30f : -26f) * tipped);
             _slide.localPosition = Vector3.back * (0.032f * _slideBack);
             _eggArm.localPosition = drift * 0.7f + Vector3.down * (0.3f * low);
             _eggArm.localRotation = Quaternion.Slerp(Quaternion.identity, lean, 0.6f);

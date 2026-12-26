@@ -46,7 +46,8 @@ namespace DinoHunt.View
         private readonly Dictionary<Raptor, Vector3> _seen = new Dictionary<Raptor, Vector3>();
 
         // After death
-        private float _diedAt = -1f;
+        private float _diedAt = -1f, _hurtAt = -99f;
+        private const float HeartSeconds = 9f;
         private Vector3 _fellFrom;
         private Agent _watched;
         private float _watchedDied, _orbitYaw, _orbitPitch = 12f, _lastLooked = -9f;
@@ -124,6 +125,12 @@ namespace DinoHunt.View
             AudioListener.pause = _pauseMenu.activeSelf;
         }
 
+        /// <summary>Another window or tab came to the front: stop and be quiet until the player is back.</summary>
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && _pauseMenu != null && _sim.IsRunning && !_pauseMenu.activeSelf) Capture(false);
+        }
+
         // ---- into the simulation ----
 
         /// <summary>Right before each tick: hand over what the person is doing.</summary>
@@ -195,6 +202,7 @@ namespace DinoHunt.View
             if (raptor != null && victim != _me) _sounds.PlayAt(Sound.Bite, _points.Eye(raptor.Position), 0.8f);
             if (victim != _me) return;
 
+            _hurtAt = Time.time;
             _hud.Hurt(from, raptor != null ? 0.8f : 0.22f);
             Vector3 side = transform.InverseTransformDirection(from - _me.Position).normalized;
             if (raptor == null)
@@ -261,6 +269,8 @@ namespace DinoHunt.View
                 _knock += _knockSpeed * h;
             }
 
+            AudioListener.volume = Mathf.MoveTowards(AudioListener.volume, _sim.IsRunning ? 1f : 0f, dt / 1.5f); // the end screen is silent
+
             if (_me.IsAlive) SeeAsSoldier(dt);
             else SeeAsWatcher(dt);
             HearRaptors(dt);
@@ -291,7 +301,12 @@ namespace DinoHunt.View
             if (health > _health) { _sounds.Play(Sound.Delivered, 0.4f); _hud.Announce("EGG DELIVERED", new Color(0.65f, 1f, 0.6f)); }
             _health = health;
             _beat -= dt;
-            if (_me.Health < 35f && _beat <= 0f) { _beat = 0.95f; _sounds.Play(Sound.HeartBeat, 0.6f); }
+            float sinceHurt = Time.time - _hurtAt; // the heart pounds after a bad hit and calms down again
+            if (_sim.IsRunning && _me.Health < 35f && sinceHurt < HeartSeconds && _beat <= 0f)
+            {
+                _beat = 0.95f;
+                _sounds.Play(Sound.HeartBeat, 0.5f * (1f - sinceHurt / HeartSeconds));
+            }
         }
 
         private void ReloadSounds(float reload)
@@ -311,6 +326,7 @@ namespace DinoHunt.View
         /// <summary>Heavy feet on the ground, and the scream of one that has begun its charge at the player.</summary>
         private void HearRaptors(float dt)
         {
+            if (!_sim.IsRunning) return;
             foreach (Raptor r in _sim.Raptors)
             {
                 if (!r.IsAlive) continue;
@@ -324,7 +340,7 @@ namespace DinoHunt.View
                 if (trod > 1f)
                 {
                     trod = 0f;
-                    if (far < 90f) _sounds.PlayAt(Sound.HeavyStep, at, r.Committed ? 0.8f : 0.3f, UnityEngine.Random.Range(0.85f, 1.1f), 9f);
+                    if (far < 60f) _sounds.PlayAt(Sound.HeavyStep, at, r.Committed ? 0.6f : 0.2f, UnityEngine.Random.Range(0.85f, 1.1f), 9f);
                     if (far < 26f && r.Committed) _knockSpeed += new Vector3((26f - far) * 1.6f, 0f, 0f); // the ground shakes
                 }
                 _trod[r] = trod;
@@ -402,6 +418,7 @@ namespace DinoHunt.View
             Cursor.visible = true;
             Time.timeScale = 1f;
             AudioListener.pause = false;
+            AudioListener.volume = 1f;
             if (_sim == null) return;
             _sim.PlayerFired -= OnFired;
             _sim.Hurt -= OnHurt;

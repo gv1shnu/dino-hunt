@@ -123,6 +123,15 @@
         else if (type === "warning") warningBanner.style.background = "rgba(120, 90, 20, 0.85)";
       }
 
+      // A hidden tab makes no sound. The game itself hardly runs while hidden, so the page sees to it.
+      var sounds = [];
+      ["AudioContext", "webkitAudioContext"].forEach((name) => {
+        var Real = window[name];
+        if (Real) window[name] = class extends Real { constructor(...a) { super(...a); sounds.push(this); } };
+      });
+      document.addEventListener("visibilitychange", () =>
+        sounds.forEach((s) => (document.hidden ? s.suspend() : s.resume()).catch(() => {})));
+
       var buildUrl = "Build";
       var loaderUrl = buildUrl + "/{{{ LOADER_FILENAME }}}";
       var config = {
