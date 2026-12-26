@@ -175,9 +175,10 @@
         else if (type === "warning") warningBanner.style.background = "rgba(120, 90, 20, 0.85)";
       }
 
-      // Each download shows only if its file is really there, and all of them hide while the mouse is in the game.
-      var downloads = document.querySelector("#downloads"), closed = false, found = 0;
-      var showDownloads = () => { downloads.hidden = closed || !found || !!document.pointerLockElement; };
+      // Each download shows only if its file is really there, and all of them hide during play:
+      // while the game holds the mouse, or, where a browser refuses that, once somebody walks.
+      var downloads = document.querySelector("#downloads"), closed = false, walking = false, found = 0;
+      var showDownloads = () => { downloads.hidden = closed || walking || !found || !!document.pointerLockElement; };
       downloads.querySelectorAll("[data-file]").forEach((item) =>
         fetch(item.dataset.file, { method: "HEAD" }).then((answer) => {
           if (!answer.ok || /text\/html/.test(answer.headers.get("Content-Type") || "")) return;
@@ -188,7 +189,8 @@
           showDownloads();
         }).catch(() => {}));
       downloads.querySelector("button").onclick = () => { closed = true; showDownloads(); canvas.focus(); };
-      document.addEventListener("pointerlockchange", showDownloads);
+      document.addEventListener("pointerlockchange", () => { walking = false; showDownloads(); });
+      window.addEventListener("keydown", (e) => { if (/^Key[WASD]$/.test(e.code)) { walking = true; showDownloads(); } }, true);
 
       // A hidden tab makes no sound. The game itself hardly runs while hidden, so the page sees to it.
       var sounds = [];
