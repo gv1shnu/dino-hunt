@@ -83,7 +83,7 @@ namespace DinoHunt.View
             var panel = new Rect((GuiScale.Width - w) * 0.5f, (GuiScale.Height - h) * 0.5f, w, h);
 
             var prev = GUI.color;
-            GUI.color = new Color(0.06f, 0.07f, 0.09f, 0.93f);
+            GUI.color = new Color(0.06f, 0.07f, 0.09f).linear; // IMGUI draws it brighter than it says
             GUI.DrawTexture(panel, Texture2D.whiteTexture);
             GUI.color = prev;
 
@@ -123,7 +123,7 @@ namespace DinoHunt.View
                     ? new Color(1f, 0.60f, 0.55f)
                     : new Color(0.62f, 0.80f, 1f);
                 bool fell = single && !a.Survived;
-                if (fell) _row.normal.textColor *= 0.62f; // the dead read dimmer
+                if (fell) _row.normal.textColor = Color.Lerp(_row.normal.textColor, new Color(0.3f, 0.3f, 0.3f), 0.45f); // the dead read dimmer
 
                 DrawRow(x, y, _nameOf(a.Id) + (fell ? " †" : ""), a.Team,
                         a.EggsDelivered.ToString(), a.EggsStolen.ToString(), a.Kills.ToString(), a.RaptorsDowned.ToString(),

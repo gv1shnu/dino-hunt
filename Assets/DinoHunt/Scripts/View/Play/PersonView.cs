@@ -120,8 +120,8 @@ namespace DinoHunt.View
             Canvas canvas = MenuUi.CreateCanvas("PauseMenu");
             canvas.sortingOrder = 5;
             _pauseMenu = canvas.gameObject;
-            RectTransform panel = MenuUi.Box(canvas.transform, "Panel", MenuUi.Middle, Vector2.zero, new Vector2(460f, 300f), new Color(0.06f, 0.07f, 0.09f, 0.94f));
-            MenuUi.Label(panel, "Help", new Vector2(0f, 72f), new Vector2(430f, 130f),
+            RectTransform panel = MenuUi.Box(canvas.transform, "Panel", MenuUi.Middle, Vector2.zero, new Vector2(520f, 320f), new Color(0.06f, 0.07f, 0.09f));
+            MenuUi.Label(panel, "Help", new Vector2(0f, 76f), new Vector2(500f, 130f),
                 help, 16, Color.white);
             MenuUi.Version(panel, new Vector2(1f, 0f), new Vector2(-12f, 6f));
             MenuUi.Button(panel, "Resume", MenuUi.Middle, new Vector2(0f, -32f), new Vector2(260f, 48f), "KEEP PLAYING", 18, () => Capture(true));
