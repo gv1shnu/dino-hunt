@@ -55,7 +55,7 @@ namespace DinoHunt.View
                 PlayerPrefs.GetInt(EggsKey, d.Eggs),
                 PlayerPrefs.GetInt(RaptorsKey, d.Raptors),
                 PlayerPrefs.GetInt(RoundsKey, d.Rounds),
-                (AimLevel)PlayerPrefs.GetInt(AimKey, (int)d.Aim));
+                (AimLevel)PlayerPrefs.GetInt(AimKey, (int)AimLevel.Easy)); // someone's first match is an easy one
         }
 
         public static void Save(MatchSetup setup)

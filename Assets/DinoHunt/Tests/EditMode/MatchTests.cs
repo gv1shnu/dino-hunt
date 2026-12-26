@@ -86,19 +86,19 @@ namespace DinoHunt.Tests
             MatchResult alone = MatchRunner.Run(config, Base, captureSink: round);
             string[] around = { "match_open", "round_start", "round_end", "match_result" };
             CollectionAssert.AreEqual(round.Lines, match.Lines.Where(l => !around.Contains(JsonRead.Type(l))));
-            Assert.AreEqual(alone.Winner, played.Winner);
+            Assert.AreEqual(Match.RoundGoesTo(alone.BlueEggs, alone.RedEggs, config.eggCount - alone.BlueEggs - alone.RedEggs), played.Winner);
         }
 
         [Test]
         public void ALoggedMatch_WithAPersonInIt_PlaysAgainFromItsLogAlone()
         {
-            var config = new MatchSetup(3, 4, 2, 3, AimLevel.Hard).ApplyTo(new MatchConfig { seed = 31, agentSpeed = 11.3f, raptorChargeSpeed = 21.7f });
+            var config = new MatchSetup(3, 4, 2, 3, AimLevel.Hard).ApplyTo(new MatchConfig { seed = 31, agentSpeed = 11.3f, raptorChargeSpeed = 21.7f }, true);
             var brains = new Dictionary<int, PlayerBrain>();
             var log = new InMemoryEventSink();
             void Press(Match m) // walks about, looks around and shoots, differently every round
             {
                 int t = (int)m.Sim.Clock.Tick + m.Round * 37;
-                brains[m.Round].Command = new PlayerCommand(t / 50 % 3 * 50 - 50, 100, t * 11, t % 400 - 200, (PlayerKeys)(t / 20 % 32));
+                brains[m.Round].Command = new PlayerCommand(t / 50 % 3 * 50 - 50, 100, t * 11, t % 400 - 200, (PlayerKeys)(t / 20 % 32) | (t / 30 % 2 == 0 ? PlayerKeys.TakeOver : PlayerKeys.Next));
             }
             Match first = MatchRunner.RunMatch(config, Base, log, round => brains[round] = new PlayerBrain(PlayerBrain.IdFor(Team.Red, 3)), Press);
 
@@ -126,15 +126,21 @@ namespace DinoHunt.Tests
             Assert.AreEqual("Solo", back.roster.Single().name);
         }
 
-        // blue eggs, red eggs, rounds won by blue, red and raptors -> who wins
-        [TestCase(5, 4, 0, 2, 1, "blue")]   // more eggs beat more rounds
-        [TestCase(4, 4, 1, 2, 0, "red")]    // level on eggs: more rounds
-        [TestCase(4, 4, 1, 1, 1, null)]     // level on both: a draw
-        [TestCase(0, 0, 0, 0, 3, "raptors")]
-        [TestCase(0, 0, 1, 0, 2, "blue")]
-        [TestCase(0, 0, 0, 0, 0, null)]
-        public void EggsDecide_ThenRounds(int blueEggs, int redEggs, int blue, int red, int raptors, string winner) =>
-            Assert.AreEqual(winner, Match.Decide(blueEggs, redEggs, blue, red, raptors, out _));
+        [TestCase(3, 1, 1, "blue")]
+        [TestCase(0, 2, 3, "raptors")]
+        [TestCase(2, 1, 2, null)] // level at the top
+        [TestCase(0, 0, 5, "raptors")]
+        [TestCase(0, 0, 0, null)] // no raptors to keep any
+        public void TheMostEggs_TakeTheRound(int blue, int red, int kept, string winner) => Assert.AreEqual(winner, Match.RoundGoesTo(blue, red, kept));
+
+        // eggs of blue, red and the raptors, rounds won by each -> who wins
+        [TestCase(5, 4, 6, 0, 2, 1, "red")]     // rounds beat eggs
+        [TestCase(5, 4, 6, 1, 1, 1, "raptors")] // level on rounds: the most eggs
+        [TestCase(4, 5, 6, 1, 1, 0, "red")]     // but only among those who are level
+        [TestCase(5, 5, 5, 1, 1, 1, null)]
+        [TestCase(0, 0, 15, 0, 0, 3, "raptors")]
+        public void RoundsDecide_ThenEggs(int blueEggs, int redEggs, int kept, int blue, int red, int raptors, string winner) =>
+            Assert.AreEqual(winner, Match.Decide(blueEggs, redEggs, kept, blue, red, raptors, out _));
 
         [Test]
         public void ASoldier_WaitsForItsTeamOutsideTheNest_ButNotForever()

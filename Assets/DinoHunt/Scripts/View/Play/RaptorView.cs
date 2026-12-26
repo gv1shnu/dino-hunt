@@ -24,7 +24,7 @@ namespace DinoHunt.View
 
         // After death
         private Raptor _watched;
-        private float _watchedDied;
+        private MatchNarrator _narrator;
 
         public override bool Ready => _me != null;
         public override bool Alive => _me.IsAlive;
@@ -43,21 +43,35 @@ namespace DinoHunt.View
         public override void Enter(Match match, PlayerBrain brain, MatchNarrator narrator)
         {
             Unhook();
-            _me = match.Sim.PlayedRaptor;
-            StartOver(match, brain, _me.Position, _me.Facing);
-            _height = RunHeight;
-            _strode = 0f;
-            _watched = null;
-
-            if (_hud != null) Destroy(_hud.gameObject);
-            _hud = RaptorHud.Show(_camera, match, _me, narrator, _sounds);
+            _narrator = narrator;
+            StartOver(match, brain, match.Sim.PlayedRaptor.Position, match.Sim.PlayedRaptor.Facing);
+            Become(match.Sim.PlayedRaptor);
             _sim.PlayedRaptorDid += OnDid;
             _sim.RaptorHurt += OnHurt;
             _sim.Hurt += OnSoldierHurt;
             _sim.ShotFired += OnShotNearby;
+            _sim.TookOver += OnTookOver;
 
             TakeMouse();
             _hud.Announce(match.Round == 1 ? "YOU ARE A RAPTOR. STOP THE EGGS GETTING HOME" : match.Round == match.Rounds ? "LAST ROUND" : "ROUND " + match.Round, Color.white, 5f);
+        }
+
+        private void Become(Raptor raptor)
+        {
+            _me = raptor;
+            _height = RunHeight;
+            _strode = 0f;
+            _watched = null;
+            if (_hud != null) Destroy(_hud.gameObject);
+            _hud = RaptorHud.Show(_camera, _match, _me, _narrator, _sounds);
+        }
+
+        private void OnTookOver()
+        {
+            StartOver(_match, _brain, _sim.PlayedRaptor.Position, _sim.PlayedRaptor.Facing);
+            Become(_sim.PlayedRaptor);
+            _hud.Announce("YOU ARE NOW RAPTOR " + (_me.Id + 1), Color.white, 2.5f);
+            TellBodyChanged();
         }
 
         // ---- into the simulation ----
@@ -66,7 +80,8 @@ namespace DinoHunt.View
         {
             _was = _is;
             Keyboard kb = Keyboard.current;
-            if (kb == null || !_me.IsAlive || !_sim.IsRunning) return;
+            if (kb == null || !_sim.IsRunning) return;
+            if (!_me.IsAlive) { ChooseBody(); return; }
 
             PlayerKeys keys = _pressed;
             _pressed = PlayerKeys.None;
@@ -114,7 +129,7 @@ namespace DinoHunt.View
                     break;
                 default: // teeth in somebody
                 {
-                    bool killed = prey.Health - _sim.Config.clawDamage <= 0f; // it falls at the end of the tick
+                    bool killed = prey.Health <= _sim.BiteAt(prey); // the bite is only about to be dealt
                     _body?.Bite();
                     _body?.Swipe();
                     _sounds.Play(Sound.Bite, 0.9f, UnityEngine.Random.Range(0.94f, 1.06f));
@@ -199,26 +214,13 @@ namespace DinoHunt.View
             _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, 68f, 1f - Mathf.Exp(-3f * dt));
             if (LieDown(_me.Position, 1.7f, _hud, 5f)) return;
 
-            if (_watched == null || !_watched.IsAlive && Time.time - _watchedDied > 1.6f) WatchNext();
-            if (_watched != null && _watched.IsAlive) _watchedDied = Time.time;
-
+            if (_watched != _sim.WatchedRaptor)
+            {
+                _watched = _sim.WatchedRaptor;
+                if (_watched != null) LookAlong(_watched.Facing);
+            }
             if (_watched != null) Orbit(dt, _points.Eye(_watched.Position) + Vector3.up * 1.6f, new Vector3(0f, 1.5f, -13f), _watched.Facing);
             else Orbit(dt, _points.Eye(_points.Nest) + Vector3.up * 0.5f, new Vector3(0f, 8f, -34f), null);
-        }
-
-        protected override void WatchNext()
-        {
-            int from = _watched != null ? _watched.Id : _me.Id, n = _sim.Raptors.Count;
-            for (int i = 1; i <= n; i++)
-            {
-                Raptor r = _sim.Raptors[(from + i) % n];
-                if (!r.IsAlive) continue;
-                _watched = r;
-                _watchedDied = Time.time;
-                LookAlong(r.Facing);
-                return;
-            }
-            _watched = null;
         }
 
         protected override void Unhook()
@@ -228,6 +230,7 @@ namespace DinoHunt.View
             _sim.RaptorHurt -= OnHurt;
             _sim.Hurt -= OnSoldierHurt;
             _sim.ShotFired -= OnShotNearby;
+            _sim.TookOver -= OnTookOver;
         }
     }
 }

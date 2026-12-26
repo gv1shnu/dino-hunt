@@ -18,9 +18,15 @@ namespace DinoHunt.View
     {
         private const int Rate = 24000, Voices = 14;
 
+        // Many sounds at once must stay under full scale, or they crackle.
+        private const float Mix = 0.42f;
+        private const int OwnVoices = 5; // each with a pitch of its own, so that a step does not bend a roar
+        private readonly AudioSource[] _own = new AudioSource[OwnVoices];
+        private int _nextOwn;
+
         private readonly AudioClip[] _clips = new AudioClip[Enum.GetValues(typeof(Sound)).Length];
         private readonly AudioSource[] _voices = new AudioSource[Voices];
-        private AudioSource _own, _wind;
+        private AudioSource _wind;
         private int _next;
 
         public static GameSounds Create(Camera camera)
@@ -33,8 +39,10 @@ namespace DinoHunt.View
 
         public void Play(Sound sound, float volume = 1f, float pitch = 1f)
         {
-            _own.pitch = pitch;
-            _own.PlayOneShot(_clips[(int)sound], volume);
+            AudioSource own = _own[_nextOwn];
+            _nextOwn = (_nextOwn + 1) % OwnVoices;
+            own.pitch = pitch;
+            own.PlayOneShot(_clips[(int)sound], volume * Mix);
         }
 
         /// <summary>From a place in the world. reach = the distance at which it begins to fade, in units.</summary>
@@ -44,7 +52,7 @@ namespace DinoHunt.View
             _next = (_next + 1) % Voices;
             v.transform.position = place;
             v.clip = _clips[(int)sound];
-            v.volume = volume;
+            v.volume = volume * Mix;
             v.pitch = pitch;
             v.minDistance = reach;
             v.Play();
@@ -59,8 +67,11 @@ namespace DinoHunt.View
                 _clips[(int)s].SetData(data, 0);
             }
 
-            _own = gameObject.AddComponent<AudioSource>();
-            _own.playOnAwake = false;
+            for (int i = 0; i < OwnVoices; i++)
+            {
+                _own[i] = gameObject.AddComponent<AudioSource>();
+                _own[i].playOnAwake = false;
+            }
             for (int i = 0; i < Voices; i++)
             {
                 AudioSource v = _voices[i] = new GameObject("Voice").AddComponent<AudioSource>();
@@ -74,7 +85,7 @@ namespace DinoHunt.View
             _wind = gameObject.AddComponent<AudioSource>();
             _wind.clip = _clips[(int)Sound.Wind];
             _wind.loop = true;
-            _wind.volume = 0.16f;
+            _wind.volume = 0.16f * Mix;
             _wind.Play();
         }
 

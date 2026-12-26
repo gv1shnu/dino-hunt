@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace DinoHunt.View
 {
     /// <summary>
-    /// Shown before a match: the side to play on, the counts, the rounds, how well the AI shoots, the map, and two ways to only look on. It only edits a
+    /// Shown before a match: the side to play on, the counts, the rounds, how hard the opponents are, the map, and two ways to only look on. It only edits a
     /// MatchSetup and hands it back — limits live in MatchSetup and the simulation never sees this.
     /// </summary>
     public sealed class MatchSetupScreen : MonoBehaviour
@@ -52,7 +52,7 @@ namespace DinoHunt.View
 
             _mapName = MenuUi.Label(panel, "MapName", new Vector2(0f, 272f), new Vector2(480f, 56f), "", 44, Color.white, style: FontStyle.Bold);
             MenuUi.Label(panel, "Subtitle", new Vector2(0f, 234f), new Vector2(480f, 24f),
-                "Blue and Red soldiers raid one raptor family's nest", 15, Muted);
+                "Most eggs wins a round: brought home, or kept by the raptors", 16, Muted);
             Button play = MenuUi.Button(panel, "PlayButton", MenuUi.Middle, new Vector2(0f, 184f), new Vector2(440f, 58f), "PLAY", 26, Play, StartColor);
             AddSide(panel, "BlueTeamButton", -149f, "BLUE TEAM", new Color(0.16f, 0.32f, 0.62f), PlayerSide.Blue);
             AddSide(panel, "RedTeamButton", 0f, "RED TEAM", new Color(0.60f, 0.20f, 0.18f), PlayerSide.Red);
@@ -61,14 +61,14 @@ namespace DinoHunt.View
             _soldiers = AddStepper(panel, 78f, "Soldiers per team", $"{MatchSetup.MinSoldiersPerTeam} to {MatchSetup.MaxSoldiersPerTeam}", step => With(soldiers: step));
             _eggs = AddStepper(panel, 34f, "Eggs", $"{MatchSetup.MinEggs} to {MatchSetup.MaxEggs}, new every round", step => With(eggs: step));
             _raptors = AddStepper(panel, -10f, "Raptors", $"{MatchSetup.MinRaptors} to {MatchSetup.MaxRaptors}", step => With(raptors: step));
-            _rounds = AddStepper(panel, -54f, "Rounds", "1, 3 or 5; the most eggs wins", step => With(rounds: step * 2));
-            _aim = AddStepper(panel, -98f, "AI aim", "of both teams", step => With(aim: step));
+            _rounds = AddStepper(panel, -54f, "Rounds", "1, 3 or 5; win the most rounds", step => With(rounds: step * 2));
+            _aim = AddStepper(panel, -98f, "Difficulty", "your opponents only", step => With(aim: step));
 
             MenuUi.Button(panel, "MapButton", MenuUi.Middle, new Vector2(0f, -146f), new Vector2(440f, 34f), "Other map", 15, NextMap);
             MenuUi.Button(panel, "WalkButton", MenuUi.Middle, new Vector2(-112f, -194f), new Vector2(216f, 42f), "WALK THE MAP", 16, WalkMap);
             MenuUi.Button(panel, "StartButton", MenuUi.Middle, new Vector2(112f, -194f), new Vector2(216f, 42f), "WATCH AN AI MATCH", 16, StartMatch);
             _keys = MenuUi.Label(panel, "Keys", new Vector2(0f, -258f), new Vector2(480f, 66f),
-                "", 14, Muted);
+                "", 15, Muted);
             EventSystem.current.SetSelectedGameObject(play.gameObject); // Enter starts straight away
         }
 
@@ -86,7 +86,7 @@ namespace DinoHunt.View
         private Stepper AddStepper(RectTransform panel, float y, string label, string about, Func<int, MatchSetup> stepped)
         {
             MenuUi.Label(panel, label, new Vector2(-120f, y + 8f), new Vector2(220f, 24f), label, 18, Color.white, TextAnchor.MiddleLeft);
-            MenuUi.Label(panel, label + " limits", new Vector2(-120f, y - 11f), new Vector2(220f, 18f), about, 13, Muted, TextAnchor.MiddleLeft);
+            MenuUi.Label(panel, label + " limits", new Vector2(-120f, y - 11f), new Vector2(220f, 20f), about, 14, Muted, TextAnchor.MiddleLeft);
 
             var s = new Stepper();
             s.Less = MenuUi.Button(panel, label + " less", MenuUi.Middle, new Vector2(58f, y), new Vector2(38f, 38f), "-", 26, () => Change(stepped(-1)));

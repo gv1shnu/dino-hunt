@@ -28,9 +28,32 @@ namespace DinoHunt.Core
 
         private bool Hits(Agent shooter, Vector3 at, float pace, bool raptor)
         {
-            float chance = Config.aim.Chance((at - shooter.Position).magnitude, shooter.AimedFor, pace, raptor);
+            float chance = Config.aim.Chance((at - shooter.Position).magnitude, shooter.AimedFor, pace, raptor) * AgainstAPerson(shooter, raptor);
             return chance >= 1f || shooter.Rng.NextFloat() < chance;
         }
+
+        /// <summary>1 in a match without a person. See ChallengeConfig.</summary>
+        private float AgainstAPerson(Agent shooter, bool raptor)
+        {
+            if (_person == null) return 1f;
+            if (_person.PlaysRaptor) return !raptor ? 1f : ReferenceEquals(shooter.AimedAt, PlayedRaptor) ? Config.challenge.atPlayedRaptor : Config.challenge.atPack;
+            if (shooter.Team == _personsTeam) return 1f;
+            return Config.challenge.rivals * (!raptor && IsPerson(shooter.AimedAt as Agent) ? Config.challenge.atPerson : 1f);
+        }
+
+        private bool IsPerson(Agent a) => a != null && _person != null && a.Id == _person.AgentId;
+
+        /// <summary>What one bite takes from that soldier.</summary>
+        public float BiteAt(Agent prey)
+        {
+            float bite = Config.clawDamage * ThroughVest(prey);
+            if (IsPerson(prey)) return bite * Config.challenge.biteAtPerson;
+            return _person != null && !_person.PlaysRaptor ? bite * Config.challenge.bites : bite;
+        }
+
+        /// <summary>The part of a blow from the AI that reaches a soldier. 1 in a match without a person, and for the person's own team.</summary>
+        public float ThroughVest(Agent soldier) =>
+            _person == null || soldier.Team == _personsTeam ? 1f : _person.PlaysRaptor ? Config.challenge.padding : Config.challenge.vests;
 
         /// <summary>Where to draw a shot that missed: past the target, to one side and then the other. View only.</summary>
         private Vector3 Beside(Agent shooter, Vector3 at)

@@ -17,8 +17,7 @@ namespace DinoHunt.View
         protected static readonly Vector2 BottomLeft = Vector2.zero, BottomRight = new Vector2(1f, 0f), TopMiddle = new Vector2(0.5f, 1f);
 
         protected Match _match;
-        private int _blueBefore, _redBefore; // eggs from the rounds before this one
-        private Text _all;                   // the score of the whole match, when it has several rounds
+        private Text _all; // the rounds won, when the match has several
         protected Simulation _sim;
         protected ArenaPoints _points;
         protected MatchNarrator _narrator;
@@ -41,8 +40,6 @@ namespace DinoHunt.View
             GetComponent<GraphicRaycaster>().enabled = false;
             _camera = camera;
             _match = match;
-            _blueBefore = match.BlueEggs;
-            _redBefore = match.RedEggs;
             _sim = match.Sim;
             _points = match.Points;
             _narrator = narrator;
@@ -69,7 +66,7 @@ namespace DinoHunt.View
         {
             for (int i = 0; i < count; i++)
             {
-                Text tag = Words(BottomLeft, Vector2.zero, new Vector2(150f, 20f), 13, color, TextAnchor.MiddleCenter);
+                Text tag = Words(BottomLeft, Vector2.zero, new Vector2(150f, 20f), 15, color, TextAnchor.MiddleCenter);
                 tag.gameObject.SetActive(false);
                 _tags.Add(tag);
             }
@@ -110,10 +107,10 @@ namespace DinoHunt.View
             float up = extra * 0.5f + (_match.Rounds == 1 ? 0f : 11f);
             RectTransform top = MenuUi.Box(transform, "Score", TopMiddle, new Vector2(0f, -12f), new Vector2(width, 58f + 2f * up), Dim);
             _score = Fit(MenuUi.Label(top, "Eggs", new Vector2(0f, 9f + up), new Vector2(width - 10f, 34f), "", 25, Color.white, style: FontStyle.Bold));
-            _clock = MenuUi.Label(top, "Clock", new Vector2(0f, -17f + up), new Vector2(width - 10f, 20f), "", 13, Soft);
+            _clock = MenuUi.Label(top, "Clock", new Vector2(0f, -17f + up), new Vector2(width - 10f, 20f), "", 15, Soft);
             if (_match.Rounds > 1)
             {
-                _all = MenuUi.Label(top, "Match", new Vector2(0f, -37f + up), new Vector2(width - 10f, 20f), "", 13, Soft);
+                _all = MenuUi.Label(top, "Match", new Vector2(0f, -37f + up), new Vector2(width - 10f, 20f), "", 15, Soft);
                 _all.supportRichText = true;
             }
             return top;
@@ -121,11 +118,26 @@ namespace DinoHunt.View
 
         protected void MakeWords()
         {
-            _squad = Words(new Vector2(0f, 1f), new Vector2(24f, -14f), new Vector2(240f, 260f), 14, Soft, TextAnchor.UpperLeft);
-            _prompt = Words(MenuUi.BottomMiddle, new Vector2(0f, 150f), new Vector2(640f, 50f), 17, Color.white, TextAnchor.MiddleCenter);
+            _squad = Words(new Vector2(0f, 1f), new Vector2(24f, -14f), new Vector2(240f, 260f), 16, Soft, TextAnchor.UpperLeft);
+            _promptBack = MenuUi.Box(transform, "PromptBack", MenuUi.BottomMiddle, Vector2.zero, Vector2.zero, Dim);
+            _prompt = Words(MenuUi.BottomMiddle, new Vector2(0f, 150f), new Vector2(640f, 50f), 19, Color.white, TextAnchor.MiddleCenter);
             _banner = Words(TopMiddle, new Vector2(0f, -106f), new Vector2(800f, 44f), 28, Color.white, TextAnchor.MiddleCenter);
             _banner.fontStyle = FontStyle.Bold;
         }
+
+        /// <summary>The line in the middle, on a dark ground that is as wide as the words.</summary>
+        protected void ShowPrompt(string text, float height)
+        {
+            if (_prompt.text != text)
+            {
+                _prompt.text = text;
+                _promptBack.sizeDelta = text.Length == 0 ? Vector2.zero : new Vector2(_prompt.preferredWidth + 28f, _prompt.preferredHeight + 12f);
+            }
+            _prompt.rectTransform.anchoredPosition = new Vector2(0f, height);
+            _promptBack.anchoredPosition = new Vector2(0f, height + (_prompt.rectTransform.sizeDelta.y - _promptBack.sizeDelta.y) * 0.5f);
+        }
+
+        private RectTransform _promptBack;
 
         protected static Text Fit(Text t) { t.horizontalOverflow = HorizontalWrapMode.Overflow; return t; }
 
@@ -226,10 +238,14 @@ namespace DinoHunt.View
             _healthFill.GetComponent<Image>().color = c;
         }
 
+        /// <summary>What a fallen person can do about it.</summary>
+        protected string FallenPrompt(string watched, string another) => watched == null ? "" :
+            $"{(_sim.CanTakeOver ? "<b>E</b>   go on as " : "Watching ")}{watched}\n<size=16><color=#C8CCC8>click for {another}, mouse to look around</color></size>";
+
         /// <summary>The score of the whole match, the round and the time left.</summary>
         protected void ShowMatch()
         {
-            if (_all != null) _all.text = "Match  " + RoundBreak.Score(_blueBefore + _narrator.BlueEggs, _redBefore + _narrator.RedEggs);
+            if (_all != null) _all.text = RoundBreak.RoundsWon(_match);
             int left = 0;
             foreach (Egg e in _sim.Eggs) if (e.State != EggState.Delivered) left++;
             int seconds = Mathf.Max(0, Mathf.CeilToInt(_sim.Config.matchTimerSeconds - (float)_sim.Clock.Time));

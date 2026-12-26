@@ -201,7 +201,7 @@ namespace DinoHunt.View
                 MatchSetupPrefs.SaveSide(playAs.Value);
                 _points.EyeHeight = PersonEyes; // the random arena looks on from lower down
             }
-            config = setup.ApplyTo(config);
+            config = setup.ApplyTo(config, _playing);
             _camera.HoldView(null);
 
             // Disk logging is a desktop/editor concern. On a WebGL build the Emscripten
@@ -219,7 +219,9 @@ namespace DinoHunt.View
             _match = new Match(config, _points, new NavMeshPathfinder(NavClearance * 2f, _navAgentType), new RaycastLineOfSight(),
                 _logSink, _snapshotSink, MatchReplay.Settings(config, layout, "navmesh"));
             if (soldierModel.HasModel || raptorModel.HasModel) EnsureModelLighting();
-            _camera.gameObject.AddComponent<ScoreboardOverlay>().Init(_match, NameOf, () => Simulation.PlayedRaptor?.LogId);
+            _board = _camera.gameObject.AddComponent<ScoreboardOverlay>();
+            _board.Init(_match, NameOf, playAs.HasValue ? playAs.Value.ToString().ToLowerInvariant() : null);
+            _bites = _kills = 0;
 
             StartRound();
 
@@ -263,13 +265,21 @@ namespace DinoHunt.View
                     _player = PlaysRaptor
                         ? RaptorView.Begin(eyes, raptorModel, RaptorSize, place, ReloadScene)
                         : (PersonView)PlayerView.Begin(eyes, _playAs == PlayerSide.Blue ? blueTeamTint : redTeamTint, place, ReloadScene);
+                    _player.BodyChanged += HideOwnBody;
                 }
+                _firstBody = brain.AgentId;
                 _player.Enter(_match, brain, _narrator);
-                Transform own = PlaysRaptor ? _raptorViews[Simulation.PlayedRaptor.Id] : _agentViews[brain.AgentId];
-                own.gameObject.SetActive(false); // seen from inside
+                HideOwnBody();
             }
             else WatchFromAbove();
         }
+
+        /// <summary>The one the person plays is seen from inside.</summary>
+        private void HideOwnBody() =>
+            (PlaysRaptor ? _raptorViews[Simulation.PlayedRaptor.Id] : _agentViews[(Simulation.Player ?? Simulation.Agents[_firstBody]).Id]).gameObject.SetActive(false);
+
+        private ScoreboardOverlay _board;
+        private int _bites, _kills, _firstBody = -1;
 
         private bool PlaysRaptor => _playAs == PlayerSide.Raptors;
 
@@ -290,8 +300,11 @@ namespace DinoHunt.View
             RoundResult result = _match.EndRound();
             Debug.Log($"[DinoHunt] Round {result.Number} over: {result.Stats.Winner ?? "draw"}, eggs {result.Stats.BlueEggs}-{result.Stats.RedEggs}, " +
                       $"{result.Stats.DurationSeconds:F0}s, {result.Stats.EndReason}");
+            _bites += Simulation.PersonBites;
+            _kills += Simulation.PersonKills;
+            if (PlaysRaptor) _board.SetDeeds(RoundBreak.Deeds(_bites, _kills));
             if (_match.Over) ShowEndMenu();
-            else RoundBreak.Show(_match, result, NameOf, Simulation.PlayedRaptor?.LogId, StartRound);
+            else RoundBreak.Show(_match, result, NameOf, PlaysRaptor ? RoundBreak.Deeds(Simulation.PersonBites, Simulation.PersonKills) : null, StartRound);
         }
 
         /// <summary>Each camp shows its team's colour: flags on the fallen base, a painted floor in the random arena.</summary>
@@ -307,8 +320,8 @@ namespace DinoHunt.View
         private string NameOf(string logId)
         {
             foreach (Agent a in Simulation.Agents)
-                if (logId == (a.Team == Team.Blue ? "blue_" : "red_") + a.Id) return a == Simulation.Player ? "You" : a.Name;
-            return logId == Simulation.PlayedRaptor?.LogId ? "You" : logId;
+                if (logId == (a.Team == Team.Blue ? "blue_" : "red_") + a.Id) return a.Id == _firstBody ? "You" : a == Simulation.Player ? a.Name + " (you)" : a.Name;
+            return logId;
         }
 
         private void WatchFromAbove()
@@ -326,15 +339,35 @@ namespace DinoHunt.View
         {
             if (Simulation == null) return;
             _player?.BeforeStep();
-            RememberPlaces();
-            Simulation.Step();
+            _outFor = Simulation.PersonIsOut ? _outFor + Time.fixedDeltaTime : 0f;
+            for (int steps = _outFor > SeesTheEnd ? HurrySteps : 1; steps > 0; steps--)
+            {
+                RememberPlaces();
+                Simulation.Step();
+            }
             _player?.AfterStep();
         }
+
+        // With their whole side down there is nothing left for a person to do, so the rest of the round goes by fast.
+        private const float SeesTheEnd = 5f;
+        private const int HurrySteps = 6;
+        private float _outFor;
 
         private void RememberPlaces()
         {
             for (int i = 0; i < _agentWas.Length; i++) _agentWas[i] = Simulation.Agents[i].Position;
             for (int i = 0; i < _raptorWas.Length; i++) _raptorWas[i] = Simulation.Raptors[i].Position;
+        }
+
+        private const float PreyRoom = 4.6f;
+
+        /// <summary>A soldier is drawn no closer to a raptor's eyes than this, or its gun would fill the whole view.</summary>
+        private Vector3 PreyPlace(Vector3 at)
+        {
+            if (!(_player is RaptorView) || !_player.Ready || !_player.Alive) return at;
+            Vector3 away = at - _player.Place; away.y = 0f;
+            float far = away.magnitude;
+            return far >= PreyRoom || far < 0.01f ? at : at + away * (PreyRoom / far - 1f);
         }
 
         /// <summary>A raptor is drawn no closer than its own length allows, or its head would be inside the player's.</summary>
@@ -360,7 +393,7 @@ namespace DinoHunt.View
                     continue;
                 }
 
-                view.position = OnGround(Vector3.Lerp(_agentWas[i], agent.Position, PersonView.Blend));
+                view.position = OnGround(PreyPlace(Vector3.Lerp(_agentWas[i], agent.Position, PersonView.Blend)));
                 if (agent.Facing.sqrMagnitude > 1e-6f)
                     view.rotation = Quaternion.LookRotation(agent.Facing);
 

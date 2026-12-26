@@ -217,7 +217,7 @@ namespace DinoHunt.Tests
                 Agent near = sim.Agents.Where(a => a.IsAlive).OrderBy(a => (a.Position - me.Position).sqrMagnitude).FirstOrDefault();
                 if (near == null) return;
                 Vector3 to = near.Position - me.Position;
-                PlayerKeys keys = (t / 200 % 2 == 0 ? Stalk : Charge) | (t % 3 == 0 && to.magnitude < 5f ? Bite : None) | (t % 90 == 0 ? Leap : None) | (t % 400 == 0 ? PlayerKeys.Roar : None);
+                PlayerKeys keys = (t / 200 % 2 == 0 ? Stalk : Charge) | (t % 3 == 0 && to.magnitude < 5f ? Bite : None) | (t % 90 == 0 ? Leap : None) | (t % 400 == 0 ? PlayerKeys.Roar : None) | (t % 60 < 30 ? PlayerKeys.TakeOver : None);
                 brains[m.Round].Command = PlayerCommand.From(Vector2.up, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, 0f, keys);
             }
             Match first = MatchRunner.RunMatch(config, new ArenaLayout { map = ArenaMap.FallenBase }, log, round => brains[round] = PlayerBrain.ForRaptor(), Press);
@@ -225,6 +225,7 @@ namespace DinoHunt.Tests
             var again = new InMemoryEventSink();
             Match second = MatchReplay.Read(log.Lines).Run(again);
             Assert.Greater(log.Count("raptor_leap"), 0);
+            Assert.Greater(log.Count("player_joined"), 3, "at least one fell and went on as another");
             CollectionAssert.AreEqual(log.Lines, again.Lines);
             Assert.AreEqual(first.Winner, second.Winner);
         }

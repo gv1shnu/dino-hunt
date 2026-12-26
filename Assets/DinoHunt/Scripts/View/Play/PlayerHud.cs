@@ -35,7 +35,7 @@ namespace DinoHunt.View
         protected override void Build()
         {
             MakeTags(24, _teamColor);
-            _target = Words(BottomLeft, Vector2.zero, new Vector2(150f, 40f), 14, Gold, TextAnchor.MiddleCenter);
+            _target = Words(BottomLeft, Vector2.zero, new Vector2(150f, 40f), 16, Gold, TextAnchor.MiddleCenter);
             MakeAim();
             var green = new Color(0.75f, 1f, 0.82f, 0.95f);
             for (int i = 0; i < 4; i++)
@@ -45,10 +45,12 @@ namespace DinoHunt.View
             MakeHealth();
             RectTransform right = MenuUi.Box(_vitals, "Ammo", BottomRight, new Vector2(-64f, 22f), new Vector2(220f, 58f), Dim);
             _ammo = Fit(MenuUi.Label(right, "Rounds", new Vector2(24f, 6f), new Vector2(160f, 40f), "", 32, Color.white, TextAnchor.MiddleRight, FontStyle.Bold));
-            _weapon = MenuUi.Label(right, "Weapon", new Vector2(-62f, -14f), new Vector2(84f, 22f), "", 13, Soft, TextAnchor.MiddleLeft);
+            _weapon = MenuUi.Label(right, "Weapon", new Vector2(-62f, -14f), new Vector2(96f, 22f), "", 15, Soft, TextAnchor.MiddleLeft);
 
-            MakeScore(330f, 0f);
-            _radio = Words(BottomLeft, new Vector2(24f, 96f), new Vector2(400f, 130f), 15, _teamColor, TextAnchor.LowerLeft);
+            RectTransform top = MakeScore(440f, 22f);
+            string rival = _me.Team == Team.Blue ? "Red" : "Blue", goal = _sim.Raptors.Count > 0 ? $"Bring home more eggs than {rival}, and than the raptors keep" : $"Bring home more eggs than {rival}";
+            MenuUi.Label(top, "Goal", new Vector2(0f, -top.sizeDelta.y * 0.5f + 14f), new Vector2(430f, 20f), goal, 15, Gold);
+            _radio = Words(BottomLeft, new Vector2(24f, 96f), new Vector2(400f, 130f), 16, _teamColor, TextAnchor.LowerLeft);
             MakeWords();
         }
 
@@ -57,6 +59,7 @@ namespace DinoHunt.View
         private void OnRadio(Team team, string message)
         {
             if (team != _me.Team) return; // the rivals' radio is theirs
+            if (message.StartsWith((_me.Team == Team.Blue ? "blue_" : "red_") + _me.Id + ":", System.StringComparison.Ordinal)) return; // you know what you just did
             foreach (Agent a in _sim.Agents) // names instead of numbers; the player's own calls are "You"
             {
                 string id = (a.Team == Team.Blue ? "blue_" : "red_") + a.Id;
@@ -141,7 +144,7 @@ namespace DinoHunt.View
         {
             string text = "";
             if (_narrator.MatchOver) text = ""; // the round is
-            else if (!alive) text = watching != null ? $"Watching {watching.Name}\n<size=14><color=#C8CCC8>click for the next teammate, mouse to look around</color></size>" : AnyMate() ? "" : "Your team is down";
+            else if (!alive) text = watching != null ? FallenPrompt(watching.Name, "the next teammate") : AnyMate() ? "" : "Your team is down\n<size=16><color=#C8CCC8>the round is played out quickly</color></size>";
             else if (_me.CarriedEgg != null)
             {
                 bool home = (_me.Position - Home).sqrMagnitude <= _points.DeliveryRadius * _points.DeliveryRadius;
@@ -149,8 +152,7 @@ namespace DinoHunt.View
             }
             else if (_sim.EggInReach(_me) != null) text = "<b>E</b>   pick up the egg";
             else if (!_me.Weapon.IsReloading && _me.Weapon.RifleMag <= 6 && _me.Weapon.RifleReserve > 0) text = "<b>R</b>   reload";
-            if (_prompt.text != text) _prompt.text = text;
-            _prompt.rectTransform.anchoredPosition = new Vector2(0f, alive ? 215f : 60f); // clear of the gun, or of the one watched
+            ShowPrompt(text, alive ? 215f : 60f); // clear of the gun, or of the one watched
         }
 
         private bool AnyMate()
@@ -181,7 +183,7 @@ namespace DinoHunt.View
             _target.enabled = show;
             if (!show) return;
             Mark(_target, _points.Eye(goal) + Vector3.up * 2f, unit);
-            _target.text = $"{(carrying ? "HOME" : "NEST")}\n<size=12>{Mathf.RoundToInt(far / 2f)} m</size>";
+            _target.text = $"{(carrying ? "HOME" : "NEST")}\n<size=14>{Mathf.RoundToInt(far / 2f)} m</size>";
         }
 
         protected override void OnDestroy()

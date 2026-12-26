@@ -52,6 +52,10 @@ namespace DinoHunt.View
         /// <summary>How far the picture is between the last tick but one and the last.</summary>
         public static float Blend => Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime);
 
+        /// <summary>The person goes on as a mate: the one they were, and the one they are now, by id.</summary>
+        public event Action BodyChanged;
+        protected void TellBodyChanged() => BodyChanged?.Invoke();
+
         /// <summary>Take over the one the person plays in a new round.</summary>
         public abstract void Enter(Match match, PlayerBrain brain, MatchNarrator narrator);
         public abstract void BeforeStep();
@@ -62,7 +66,6 @@ namespace DinoHunt.View
 
         /// <summary>Place the camera and bring everything on the glass up to date.</summary>
         protected abstract void Show(float dt);
-        protected abstract void WatchNext();
         protected abstract void Unhook();
 
         /// <summary>Whether that raptor has begun its rush at the person.</summary>
@@ -160,7 +163,7 @@ namespace DinoHunt.View
         {
             Vector3 at = _points.Eye(from);
             bool near = (at - transform.position).sqrMagnitude < 60f * 60f;
-            _sounds.PlayAt(near ? Sound.Rifle : Sound.FarShot, at, near ? 0.6f : 0.75f, UnityEngine.Random.Range(0.92f, 1.06f), near ? 14f : 26f);
+            _sounds.PlayAt(near ? Sound.Rifle : Sound.FarShot, at, near ? 0.6f : 0.45f, UnityEngine.Random.Range(0.92f, 1.06f), near ? 14f : 26f);
         }
 
         // ---- every frame ----
@@ -204,7 +207,11 @@ namespace DinoHunt.View
                 _pitch = Mathf.Clamp(_pitch - _look.y, -85f, 85f);
                 ReadKeys(kb, mouse);
             }
-            else if (_captured && mouse.leftButton.wasPressedThisFrame && Time.time - _diedAt > Falling) WatchNext();
+            else if (Time.time - _diedAt > Falling)
+            {
+                if (_captured && mouse.leftButton.wasPressedThisFrame) _pressed |= PlayerKeys.Next;
+                if (kb.eKey.wasPressedThisFrame) _pressed |= PlayerKeys.TakeOver;
+            }
         }
 
         private void LateUpdate()
@@ -252,6 +259,13 @@ namespace DinoHunt.View
         }
 
         // ---- after death ----
+
+        /// <summary>One who has fallen can only choose whom to look at and go on as. The simulation says when.</summary>
+        protected void ChooseBody()
+        {
+            _brain.Command = PlayerCommand.From(Vector2.zero, _yaw, 0f, _pressed & (PlayerKeys.Next | PlayerKeys.TakeOver));
+            _pressed = PlayerKeys.None;
+        }
 
         /// <summary>Fall to the ground and lie there. False once it is time to watch the others.</summary>
         /// <param name="back">How far it is thrown backwards, in units.</param>

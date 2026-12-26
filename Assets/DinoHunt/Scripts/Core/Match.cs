@@ -18,9 +18,9 @@ namespace DinoHunt.Core
     /// A match: one or more rounds on the same map. Each round is a Simulation of its own, with everyone back,
     /// a full nest and a seed made from the match's seed, so the match's seed alone still decides everything.
     ///
-    /// Who wins a match of several rounds: the team that brought home more eggs in all rounds together. With
-    /// equal eggs, the team that won more rounds. If that is equal too it is a draw, or the raptors' match if
-    /// they did not lose a single egg. A match of one round is won by whoever wins that round.
+    /// Who wins a round: the side with the most eggs, where a team's are those it brought home and the raptors'
+    /// are those that never got home. Who wins the match: the side that won the most rounds, and with equal
+    /// rounds, the one of those with the most eggs in all rounds together. If that is equal too it is a draw.
     ///
     /// The camps change over after every round, and the seed tosses the coin for who starts where, so an
     /// advantage of one side of the map cancels out. The host runs the rounds and decides how long to pause
@@ -46,10 +46,13 @@ namespace DinoHunt.Core
         public int BlueEggs { get; private set; }
         public int RedEggs { get; private set; }
 
+        /// <summary>Eggs that did not get home, which count for the raptors. 0 in a match without raptors.</summary>
+        public int KeptEggs { get; private set; }
+
         /// <summary>Once over: "blue", "red", "raptors", or null for a draw.</summary>
         public string Winner { get; private set; }
 
-        /// <summary>Once over: what decided it, "eggs", "rounds", "round" (the only one) or "nothing".</summary>
+        /// <summary>Once over: what decided it, "rounds", "eggs", "round" (the only one) or "nothing".</summary>
         public string DecidedBy { get; private set; }
 
         private readonly ArenaPoints _points;
@@ -115,6 +118,9 @@ namespace DinoHunt.Core
         {
             MatchResult stats = MatchStats.Derive(_round.Kept, Sim.Config.seed, (int)Sim.Clock.Tick);
             stats.DurationSeconds = (float)Sim.Clock.Time;
+            int kept = Config.raptorCount > 0 ? Config.eggCount - stats.BlueEggs - stats.RedEggs : 0;
+            stats.Winner = RoundGoesTo(stats.BlueEggs, stats.RedEggs, kept);
+            KeptEggs += kept;
             var result = new RoundResult { Number = Round, Swapped = Swapped, Stats = stats, Best = BestOf(stats) };
             Results.Add(result);
             _all.Kept.AddRange(_round.Kept);
@@ -152,22 +158,40 @@ namespace DinoHunt.Core
             Over = true;
             int blue = RoundsWonBy("blue"), red = RoundsWonBy("red");
             if (Rounds == 1) { Winner = Results[0].Stats.Winner; DecidedBy = "round"; }
-            else { Winner = Decide(BlueEggs, RedEggs, blue, red, RoundsWonBy("raptors"), out string by); DecidedBy = by; }
+            else { Winner = Decide(BlueEggs, RedEggs, KeptEggs, blue, red, RoundsWonBy("raptors"), out string by); DecidedBy = by; }
 
             _sink.Write(Head("match_result").Str("winner", Winner ?? "draw").Str("decided_by", DecidedBy)
-                .Int("blue_eggs", BlueEggs).Int("red_eggs", RedEggs).Int("blue_rounds", blue).Int("red_rounds", red)
+                .Int("blue_eggs", BlueEggs).Int("red_eggs", RedEggs).Int("kept_eggs", KeptEggs).Int("blue_rounds", blue).Int("red_rounds", red)
                 .Int("raptor_rounds", RoundsWonBy("raptors")).End());
         }
 
+        private static readonly string[] Sides = { "blue", "red", "raptors" };
+
+        /// <summary>The side with the most eggs, or null when two are level at the top.</summary>
+        public static string RoundGoesTo(int blue, int red, int kept) => Most(blue, red, kept);
+
         /// <summary>The rule for a match of several rounds, as described above.</summary>
-        public static string Decide(int blueEggs, int redEggs, int blueRounds, int redRounds, int raptorRounds, out string by)
+        public static string Decide(int blueEggs, int redEggs, int keptEggs, int blueRounds, int redRounds, int raptorRounds, out string by)
         {
-            by = "eggs";
-            if (blueEggs != redEggs) return blueEggs > redEggs ? "blue" : "red";
             by = "rounds";
-            if (blueRounds != redRounds) return blueRounds > redRounds ? "blue" : "red";
-            by = "nothing";
-            return blueEggs == 0 && raptorRounds > 0 ? "raptors" : null;
+            int most = System.Math.Max(blueRounds, System.Math.Max(redRounds, raptorRounds));
+            string winner = Most(blueRounds, redRounds, raptorRounds);
+            if (winner != null) return winner;
+            by = "eggs"; // only those level on rounds are still in it
+            winner = Most(blueRounds == most ? blueEggs : -1, redRounds == most ? redEggs : -1, raptorRounds == most ? keptEggs : -1);
+            if (winner == null) by = "nothing";
+            return winner;
+        }
+
+        private static string Most(params int[] n)
+        {
+            int best = 0, level = 1;
+            for (int i = 1; i < n.Length; i++)
+            {
+                if (n[i] == n[best]) level++;
+                else if (n[i] > n[best]) { best = i; level = 1; }
+            }
+            return level == 1 ? Sides[best] : null;
         }
 
         /// <summary>Eggs brought home first, then soldiers and raptors put down, then damage.</summary>

@@ -29,7 +29,6 @@ namespace DinoHunt.View
 
         // After death
         private Agent _watched;
-        private float _watchedDied;
 
         public override bool Ready => _me != null;
         public override bool Alive => _me.IsAlive;
@@ -50,24 +49,37 @@ namespace DinoHunt.View
         {
             Unhook();
             _narrator = narrator;
-            _me = match.Sim.Agents[brain.AgentId];
-            StartOver(match, brain, _me.Position, _me.Facing);
+            StartOver(match, brain, match.Sim.Agents[brain.AgentId].Position, match.Sim.Agents[brain.AgentId].Facing);
+            Become(match.Sim.Agents[brain.AgentId]);
+            _sim.PlayerFired += OnFired;
+            _sim.Hurt += OnHurt;
+            _sim.ShotFired += OnShotNearby;
+            _sim.TookOver += OnTookOver;
+
+            TakeMouse();
+            string team = _me.Team == Team.Blue ? "YOU ARE ON THE BLUE TEAM" : "YOU ARE ON THE RED TEAM";
+            _hud.Announce(match.Round == 1 ? team : match.Round == match.Rounds ? "LAST ROUND" : "ROUND " + match.Round, Color.white, 4f);
+        }
+
+        private void Become(Agent soldier)
+        {
+            _me = soldier;
             _health = Mathf.CeilToInt(_me.Health);
             _recoil = Vector2.zero;
             _strode = _beat = 0f;
             _reloading = false;
             _hurtAt = -99f;
             _watched = null;
-
             if (_hud != null) Destroy(_hud.gameObject);
-            _hud = PlayerHud.Show(_camera, match, _me, narrator, _sounds);
-            _sim.PlayerFired += OnFired;
-            _sim.Hurt += OnHurt;
-            _sim.ShotFired += OnShotNearby;
+            _hud = PlayerHud.Show(_camera, _match, _me, _narrator, _sounds);
+        }
 
-            TakeMouse();
-            string team = _me.Team == Team.Blue ? "YOU ARE ON THE BLUE TEAM" : "YOU ARE ON THE RED TEAM";
-            _hud.Announce(match.Round == 1 ? team : match.Round == match.Rounds ? "LAST ROUND" : "ROUND " + match.Round, Color.white, 4f);
+        private void OnTookOver()
+        {
+            StartOver(_match, _brain, _sim.Player.Position, _sim.Player.Facing);
+            Become(_sim.Player);
+            _hud.Announce("YOU ARE NOW " + _me.Name.ToUpperInvariant(), Color.white, 2.5f);
+            TellBodyChanged();
         }
 
         // ---- into the simulation ----
@@ -77,7 +89,8 @@ namespace DinoHunt.View
         {
             _was = _is;
             Keyboard kb = Keyboard.current;
-            if (kb == null || !_me.IsAlive || !_sim.IsRunning) return;
+            if (kb == null || !_sim.IsRunning) return;
+            if (!_me.IsAlive) { ChooseBody(); return; }
 
             PlayerKeys keys = _pressed;
             _pressed = PlayerKeys.None;
@@ -118,7 +131,7 @@ namespace DinoHunt.View
             // A soldier falls at the end of the tick, a raptor at once.
             PlayerConfig rules = _sim.Config.player;
             float dealt = shot.Weapon.damage * (head ? rules.soldierHead : shot.Zone == HitZone.Legs ? rules.soldierLegs : 1f);
-            bool killed = shot.Raptor != null ? !shot.Raptor.IsAlive : shot.Soldier.Health - dealt <= 0f;
+            bool killed = shot.Raptor != null ? !shot.Raptor.IsAlive : shot.Soldier.Health <= dealt;
             _hud.Hit(head, killed);
             _sounds.Play(killed ? Sound.Kill : head ? Sound.HeadHit : Sound.Hit, 0.5f);
             if (killed) _hud.Announce(shot.Raptor != null ? "RAPTOR DOWN" : head ? "HEADSHOT" : "ENEMY DOWN", new Color(1f, 0.82f, 0.35f), 1.6f);
@@ -217,27 +230,15 @@ namespace DinoHunt.View
             if (_diedAt < 0f) _arms.gameObject.SetActive(false);
             if (LieDown(_me.Position, 1.7f, _hud)) return; // above the nest's sticks
 
-            if (_watched == null || !_watched.IsAlive && Time.time - _watchedDied > 1.6f) WatchNext();
-            if (_watched != null && _watched.IsAlive) _watchedDied = Time.time;
+            if (_watched != _sim.WatchedSoldier)
+            {
+                _watched = _sim.WatchedSoldier;
+                if (_watched != null) LookAlong(_watched.Facing);
+            }
 
             // Over the right shoulder. With nobody left, round the nest.
             if (_watched != null) Orbit(dt, _points.Eye(_watched.Position) + Vector3.up * 0.5f, new Vector3(1.4f, 0.5f, -6.5f), _watched.Facing);
             else Orbit(dt, _points.Eye(_points.Nest) + Vector3.up * 0.5f, new Vector3(0f, 8f, -34f), null);
-        }
-
-        protected override void WatchNext()
-        {
-            int from = _watched != null ? _watched.Id : _me.Id, n = _sim.Agents.Count;
-            for (int i = 1; i <= n; i++)
-            {
-                Agent a = _sim.Agents[(from + i) % n];
-                if (a.Team != _me.Team || !a.IsAlive) continue;
-                _watched = a;
-                _watchedDied = Time.time;
-                LookAlong(a.Facing);
-                return;
-            }
-            _watched = null;
         }
 
         protected override bool ChargesAtMe(Raptor r) => r.Committed && r.Target == _me && _me.IsAlive;
@@ -248,6 +249,7 @@ namespace DinoHunt.View
             _sim.PlayerFired -= OnFired;
             _sim.Hurt -= OnHurt;
             _sim.ShotFired -= OnShotNearby;
+            _sim.TookOver -= OnTookOver;
         }
     }
 }

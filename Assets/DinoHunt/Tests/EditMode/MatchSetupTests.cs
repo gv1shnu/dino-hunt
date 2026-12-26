@@ -78,7 +78,7 @@ namespace DinoHunt.Tests
             try
             {
                 foreach (string k in keys) PlayerPrefs.DeleteKey(k);
-                Assert.AreEqual(MatchSetup.Default, MatchSetupPrefs.Load(), "nothing saved yet");
+                Assert.AreEqual(new MatchSetup(5, 5, 5, 3, AimLevel.Easy), MatchSetupPrefs.Load(), "nothing saved yet: a first match is an easy one");
 
                 var choice = new MatchSetup(3, 7, 0, 5, AimLevel.Hard);
                 MatchSetupPrefs.Save(choice);

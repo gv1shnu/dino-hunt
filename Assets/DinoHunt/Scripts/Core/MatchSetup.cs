@@ -51,14 +51,16 @@ namespace DinoHunt.Core
         public static MatchSetup Default => new MatchSetup(DefaultCount, DefaultCount, DefaultCount);
 
         /// <summary>A copy of <paramref name="config"/> with these choices. The original is left alone.</summary>
-        public MatchConfig ApplyTo(MatchConfig config)
+        public MatchConfig ApplyTo(MatchConfig config, bool withPerson = false)
         {
             MatchConfig copy = config.Clone();
             copy.teamSize = SoldiersPerTeam;
             copy.eggCount = Eggs;
             copy.raptorCount = Raptors;
             copy.rounds = Rounds;
-            copy.aim = AimSkill.For(Aim);
+            // With a person in it, a level makes only their opponents better or worse. See ChallengeConfig.
+            copy.aim = AimSkill.For(withPerson ? AimLevel.Normal : Aim);
+            copy.challenge = withPerson ? ChallengeConfig.For(Aim) : new ChallengeConfig();
             return copy;
         }
 

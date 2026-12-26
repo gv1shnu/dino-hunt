@@ -22,15 +22,17 @@ namespace DinoHunt.Core
         /// <summary>A raptor was shot, and from where.</summary>
         public event Action<Raptor, Vector3> RaptorHurt;
 
-        private PlayerBrain _raptorPlayer;
-        private bool _raptorJoined;
+        /// <summary>What the person did as a raptor this round, in every body they had.</summary>
+        public int PersonBites { get; private set; }
+        public int PersonKills { get; private set; }
+
+        private Raptor _raptorJoined;
         private Vector3 _leapWay;
 
         /// <summary>The person gets the raptor whose lair is nearest the nest: that one is sure to be able to guard it.</summary>
         private void GiveRaptorTo(PlayerBrain player)
         {
             if (player == null || !player.PlaysRaptor) return;
-            _raptorPlayer = player;
             foreach (Raptor r in _raptors)
                 if (PlayedRaptor == null || (r.Position - _points.Nest).sqrMagnitude < (PlayedRaptor.Position - _points.Nest).sqrMagnitude - 0.01f)
                     PlayedRaptor = r;
@@ -39,9 +41,9 @@ namespace DinoHunt.Core
         private void StepPlayedRaptor(Raptor r, PlayerCommand command)
         {
             RaptorPlayerConfig rules = Config.raptorPlayer;
-            if (!_raptorJoined)
+            if (_raptorJoined != r)
             {
-                _raptorJoined = true;
+                _raptorJoined = r;
                 Log.PlayerJoined(r.LogId, "raptors");
             }
             PlayerCommand before = _command;
@@ -149,7 +151,9 @@ namespace DinoHunt.Core
             r.AttackCooldown = Config.raptorAttackInterval;
             PlayedRaptorDid?.Invoke(move, prey);
             Hurt?.Invoke(prey, r.Position, r);
-            ApplyDamage(prey, Config.clawDamage, r.LogId, "raptor", "claw");
+            ApplyDamage(prey, BiteAt(prey), r.LogId, "raptor", "claw");
+            PersonBites++;
+            if (!prey.IsAlive) PersonKills++;
         }
 
         /// <summary>The nearest soldier within reach, near enough to straight ahead, and not behind a wall.</summary>

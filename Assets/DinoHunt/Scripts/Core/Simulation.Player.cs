@@ -53,7 +53,7 @@ namespace DinoHunt.Core
         private void StepPlayer(Agent agent, PlayerCommand command)
         {
             PlayerConfig rules = Config.player;
-            if (Player == null)
+            if (Player != agent)
             {
                 Player = agent;
                 agent.Weapon = new WeaponState(rules.rifle, rules.pistol);

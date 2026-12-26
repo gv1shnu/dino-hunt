@@ -106,7 +106,7 @@ namespace DinoHunt.Core
                 SpawnAgents();
                 SpawnEggs();
                 SpawnRaptors();
-                GiveRaptorTo(brain as PlayerBrain);
+                Welcome(brain as PlayerBrain);
             }
 
             _world = new WorldView(_agents, _raptors, _eggs, _points, _los, config.agentSightRange, config.agentFovDegrees)
@@ -133,6 +133,7 @@ namespace DinoHunt.Core
             if (!IsRunning) return;
 
             Clock.Step();
+            int asked = _person != null ? _person.Asked : 0;
             _world.BeginTick(Clock.Time);
             MeasurePace();
 
@@ -154,6 +155,8 @@ namespace DinoHunt.Core
 
             for (int i = 0; i < _raptors.Count; i++)
                 StepRaptor(_raptors[i]);
+
+            if (_person != null && _person.Asked == asked) StepFallen(_person.NextCommand()); // once a tick, whatever happened in it
 
             if (_deathThisTick)
             {
@@ -529,7 +532,7 @@ namespace DinoHunt.Core
             {
                 PendingDamage d = _pendingDamage[i];
                 if (d.Target.IsAlive && d.Attacker != null) Hurt?.Invoke(d.Target, d.Attacker.Position, null);
-                ApplyDamage(d.Target, d.Amount, d.AttackerId, d.Cause, d.Weapon, d.Attacker);
+                ApplyDamage(d.Target, d.Amount * (IsPerson(d.Attacker) ? 1f : ThroughVest(d.Target)), d.AttackerId, d.Cause, d.Weapon, d.Attacker);
             }
             _pendingDamage.Clear();
         }
@@ -624,7 +627,7 @@ namespace DinoHunt.Core
             ForgetLostPrey(r, dt);
             if (r == PlayedRaptor)
             {
-                StepPlayedRaptor(r, _raptorPlayer.NextCommand());
+                StepPlayedRaptor(r, _person.NextCommand());
                 return;
             }
 
@@ -966,7 +969,7 @@ namespace DinoHunt.Core
         {
             r.Facing = Flatten(target.Position - r.Position);
             Hurt?.Invoke(target, r.Position, r);
-            ApplyDamage(target, Config.clawDamage, r.LogId, "raptor", "claw");
+            ApplyDamage(target, BiteAt(target), r.LogId, "raptor", "claw");
         }
 
         // ---- eggs ----

@@ -21,7 +21,7 @@ namespace DinoHunt.View
         private Text _next;
         private Action _done;
 
-        public static void Show(Match match, RoundResult round, Func<string, string> nameOf, string playedRaptor, Action done)
+        public static void Show(Match match, RoundResult round, Func<string, string> nameOf, string yourDeeds, Action done)
         {
             Canvas canvas = MenuUi.CreateCanvas("RoundBreak");
             canvas.sortingOrder = 4; // over the player's view, under the pause menu
@@ -33,11 +33,13 @@ namespace DinoHunt.View
             MatchResult r = round.Stats;
             Row(panel, 146f, $"ROUND {round.Number} OF {match.Rounds}", 16, Soft);
             Row(panel, 108f, Title(r.Winner), 34, ColorOf(r.Winner), FontStyle.Bold);
-            Row(panel, 52f, Score(r.BlueEggs, r.RedEggs), 30, Color.white, FontStyle.Bold);
-            Row(panel, 24f, "eggs brought home this round", 14, Soft);
-            Row(panel, -14f, "Match so far    " + Score(match.BlueEggs, match.RedEggs), 20, Color.white);
+            int kept = match.Config.eggCount - r.BlueEggs - r.RedEggs;
+            bool nest = match.Config.raptorCount > 0;
+            Row(panel, 52f, Score(r.BlueEggs, r.RedEggs) + (nest ? $"    <color=#B8DB6B>RAPTORS {kept}</color>" : ""), 28, Color.white, FontStyle.Bold);
+            Row(panel, 24f, nest ? "eggs brought home, and eggs the raptors kept. The most takes the round" : "eggs brought home. The most takes the round", 16, Soft);
+            Row(panel, -14f, RoundsWon(match), 20, Color.white);
             Row(panel, -52f, WhatRaptorsDid(r, match.Config.raptorCount), 16, Raptors);
-            if (playedRaptor != null) Row(panel, -110f, WhatOneDid(r, playedRaptor), 16, Color.white);
+            if (yourDeeds != null) Row(panel, -110f, yourDeeds, 16, Color.white);
             Row(panel, -82f, round.Best == null ? "" : "Best soldier: " + Describe(round.Best, nameOf), 16, Color.white);
             it._next = Row(panel, -138f, "", 17, Soft);
         }
@@ -50,6 +52,11 @@ namespace DinoHunt.View
         }
 
         public static string Score(int blue, int red) => $"<color=#8CC2FF>BLUE {blue}</color>  -  <color=#FF998A>{red} RED</color>";
+
+        /// <summary>The state of the match in one line.</summary>
+        public static string RoundsWon(Match match) =>
+            $"Rounds won    <color=#8CC2FF>Blue {match.RoundsWonBy("blue")}</color>   <color=#FF998A>Red {match.RoundsWonBy("red")}</color>" +
+            (match.Config.raptorCount > 0 ? $"   <color=#B8DB6B>Raptors {match.RoundsWonBy("raptors")}</color>" : "");
 
         private static string Title(string winner)
         {
@@ -72,12 +79,9 @@ namespace DinoHunt.View
             return $"Raptors: brought down {caught} soldier{(caught == 1 ? "" : "s")}, lost {r.RaptorsKilled} of {raptors}";
         }
 
-        /// <summary>The deeds of the raptor the person played.</summary>
-        public static string WhatOneDid(MatchResult r, string raptor)
-        {
-            r.Raptors.TryGetValue(raptor, out (int Bites, int Kills) did);
-            return $"You: {did.Bites} bite{(did.Bites == 1 ? "" : "s")}, brought down {did.Kills} soldier{(did.Kills == 1 ? "" : "s")}";
-        }
+        /// <summary>What a person did as a raptor.</summary>
+        public static string Deeds(int bites, int kills) =>
+            $"You: {bites} bite{(bites == 1 ? "" : "s")}, brought down {kills} soldier{(kills == 1 ? "" : "s")}";
 
         private static string Describe(AgentStats a, Func<string, string> nameOf)
         {

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace DinoHunt.Sim
 {
     [Flags]
-    public enum PlayerKeys { None = 0, Fire = 1, Reload = 2, Use = 4, Drop = 8, Quiet = 16, Charge = 32, Leap = 64, Roar = 128 }
+    public enum PlayerKeys { None = 0, Fire = 1, Reload = 2, Use = 4, Drop = 8, Quiet = 16, Charge = 32, Leap = 64, Roar = 128, Next = 256, TakeOver = 512 }
 
     /// <summary>
     /// What a person does during one tick. Whole numbers only, so the line written to the log is exactly what
@@ -44,12 +44,14 @@ namespace DinoHunt.Sim
     public sealed class PlayerBrain : IAgentBrain
     {
         private readonly IAgentBrain _others;
-        public readonly int AgentId; // -1 = the person plays a raptor
+        public int AgentId { get; private set; } // -1 = the person plays a raptor
         public PlayerCommand Command;
 
         /// <summary>Commands by tick, to play a logged match again without anyone at the controls. Null = a person decides.</summary>
         public Dictionary<int, PlayerCommand> Script;
-        private int _tick;
+
+        /// <summary>How many ticks the person has been asked about.</summary>
+        public int Asked { get; private set; }
 
         public PlayerBrain(int agentId, IAgentBrain others = null)
         {
@@ -61,6 +63,9 @@ namespace DinoHunt.Sim
         public static PlayerBrain ForRaptor(IAgentBrain others = null) => new PlayerBrain(-1, others);
         public bool PlaysRaptor => AgentId < 0;
 
+        /// <summary>The person goes on as another soldier. Only the simulation decides that.</summary>
+        public void GoOnAs(int agentId) => AgentId = agentId;
+
         /// <summary>The soldier in the middle of a team's line, by the order the simulation creates them in.</summary>
         public static int IdFor(Team team, int teamSize) => teamSize / 2 * 2 + (team == Team.Red ? 1 : 0);
 
@@ -70,11 +75,11 @@ namespace DinoHunt.Sim
             return new Decision { Type = ActionType.Manual, Command = NextCommand(), Destination = agent.Position, Intent = agent.CarriedEgg != null ? "carrying (player)" : "fighting (player)" };
         }
 
-        /// <summary>What the person does this tick. Asked once a tick for as long as the one they play lives.</summary>
+        /// <summary>What the person does this tick. Asked exactly once a tick, also while they have fallen and only look on.</summary>
         public PlayerCommand NextCommand()
         {
-            _tick++;
-            if (Script != null && Script.TryGetValue(_tick, out PlayerCommand next)) Command = next;
+            Asked++;
+            if (Script != null && Script.TryGetValue(Asked, out PlayerCommand next)) Command = next;
             return Command;
         }
     }

@@ -26,6 +26,7 @@ namespace DinoHunt.Core
             var c = (MatchConfig)MemberwiseClone();
             c.personality = personality?.Clone();
             c.aim = aim?.Clone();
+            c.challenge = challenge?.Clone();
             if (roster != null)
             {
                 c.roster = new RosterEntry[roster.Length];
@@ -241,6 +242,12 @@ namespace DinoHunt.Core
 
         [Header("A soldier played by a person")]
         public PlayerConfig player = new PlayerConfig();
+
+        [Header("A person in the match")]
+        [Tooltip("Seconds after the person fell until they can take over a mate that is still alive.")]
+        public float takeOverAfter = 3f;
+
+        public ChallengeConfig challenge = new ChallengeConfig();
 
         [Header("A raptor played by a person")]
         public RaptorPlayerConfig raptorPlayer = new RaptorPlayerConfig();

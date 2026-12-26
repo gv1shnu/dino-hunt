@@ -13,6 +13,7 @@ namespace DinoHunt.View
     {
         private static readonly Color Green = new Color(0.72f, 0.86f, 0.42f), Ready = new Color(0.72f, 0.86f, 0.42f, 0.95f), Waiting = new Color(1f, 1f, 1f, 0.45f);
         private static readonly Color Blood = new Color(1f, 0.36f, 0.30f), BlueOne = new Color(0.55f, 0.76f, 1f), RedOne = new Color(1f, 0.60f, 0.54f);
+        private const float PlainlyThere = 9f; // units: no need to smell one that is right in front
         private const float SeesFor = 90f; // units: how far off a soldier in plain view is pointed out
 
         private Raptor _me;
@@ -32,7 +33,7 @@ namespace DinoHunt.View
         protected override void Build()
         {
             MakeTags(40, Color.white);
-            _nest = Words(BottomLeft, Vector2.zero, new Vector2(150f, 40f), 14, Green, TextAnchor.MiddleCenter);
+            _nest = Words(BottomLeft, Vector2.zero, new Vector2(150f, 40f), 16, Green, TextAnchor.MiddleCenter);
             MakeAim();
             _jaws = new Image[2];
             for (int i = 0; i < 2; i++) // the reach of the jaws, above and below
@@ -46,14 +47,14 @@ namespace DinoHunt.View
             (_bite, _biteWord) = Meter(right, 13f, "BITE");
             (_leap, _leapWord) = Meter(right, -13f, "LEAP");
 
-            RectTransform top = MakeScore(430f, 22f);
-            MenuUi.Label(top, "Goal", new Vector2(0f, -top.sizeDelta.y * 0.5f + 14f), new Vector2(420f, 20f), "Stop the eggs getting home", 14, Green);
+            RectTransform top = MakeScore(440f, 22f);
+            MenuUi.Label(top, "Goal", new Vector2(0f, -top.sizeDelta.y * 0.5f + 14f), new Vector2(420f, 20f), "Stop the eggs getting home: keep more than any team takes", 15, Green);
             MakeWords();
         }
 
         private static (Image, Text) Meter(RectTransform panel, float y, string word)
         {
-            Text t = MenuUi.Label(panel, word, new Vector2(-82f, y), new Vector2(64f, 22f), word, 14, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Text t = MenuUi.Label(panel, word, new Vector2(-82f, y), new Vector2(64f, 22f), word, 15, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             RectTransform back = MenuUi.Box(panel, word + " bar", MenuUi.Middle, new Vector2(34f, y), new Vector2(150f, 9f), new Color(1f, 1f, 1f, 0.14f));
             return (MenuUi.Box(back, "Fill", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(150f, 9f), Ready).GetComponent<Image>(), t);
         }
@@ -112,15 +113,33 @@ namespace DinoHunt.View
         {
             string text = "";
             if (_narrator.MatchOver) text = "";
-            else if (!alive) text = watching != null ? $"Watching {NameOf(watching)}\n<size=14><color=#C8CCC8>click for the next raptor, mouse to look around</color></size>" : AnyLeft() ? "" : "The pack is down";
+            else if (!alive) text = watching != null ? FallenPrompt(NameOf(watching), "the next raptor") : AnyLeft() ? "" : "The pack is down\n<size=16><color=#C8CCC8>the round is played out quickly</color></size>";
             else if (_me.StumbleLeft > 0f) text = "Missed. Finding your feet";
             else if (_sim.RoomToRoam(_me) < 1f) text = "The pack does not leave the nest's ground";
             else if (_me.LeapLeft > 0f) text = "";
             else if (_sim.PreyInJaws) text = _me.AttackCooldown <= 0f ? "<b>Left mouse</b>   bite" : "";
             else if (_me.Noticed < 1f) text = "Stalking, hard to see";
             else if (!_me.Committed && _sim.PreyAhead(_me) != null) text = "<b>Shift</b>   charge   <size=14><color=#C8CCC8>they will hear it.  C to stalk closer</color></size>";
-            if (_prompt.text != text) _prompt.text = text;
-            _prompt.rectTransform.anchoredPosition = new Vector2(0f, alive ? 215f : 60f);
+            else if (_quietFor > 1.5f && !Scented())
+                text = _sim.Clock.Time < 16.0 ? "Soldiers are on their way from both camps\n<size=16><color=#C8CCC8>find a place to wait for them. Hold C to stay hard to see</color></size>"
+                    : NestHasEggs() ? "Nobody near\n<size=16><color=#C8CCC8>they will be back for the eggs. Wait where they must pass</color></size>"
+                    : "The nest is empty\n<size=16><color=#C8CCC8>any egg that does not reach a camp counts for the raptors</color></size>";
+            ShowPrompt(text, alive ? 215f : 60f);
+        }
+
+        private float _quietFor;
+
+        private bool NestHasEggs()
+        {
+            foreach (Egg e in _sim.Eggs) if (e.State == EggState.InNest) return true;
+            return false;
+        }
+
+        private bool Scented()
+        {
+            foreach (Egg e in _sim.Eggs) if (_sim.SmellsEgg(_me, e, out _)) return true;
+            foreach (Agent a in _sim.Agents) if (_sim.SmellsBlood(_me, a)) return true;
+            return false;
         }
 
         private bool AnyLeft()
@@ -141,14 +160,16 @@ namespace DinoHunt.View
                     string what = e.State == EggState.Carried ? "THIEF" : "EGG";
                     n = Scent(n, at, $"{what}  {Metres(at)}", Gold, unit);
                 }
+                _quietFor += Time.deltaTime;
                 foreach (Agent a in _sim.Agents)
                 {
                     if (!a.IsAlive || a.CarriedEgg != null && _sim.SmellsEgg(_me, a.CarriedEgg, out _)) continue;
-                    if (_sim.SmellsBlood(_me, a)) n = Scent(n, a.Position, $"BLOOD  {Metres(a.Position)}", Blood, unit);
+                    if (_sim.SmellsBlood(_me, a) && (a.Position - _me.Position).sqrMagnitude > PlainlyThere * PlainlyThere) n = Scent(n, a.Position, $"BLOOD  {Metres(a.Position)}", Blood, unit);
                     else if (_sim.InPlainView(_me, a, SeesFor))
                     {
                         Vector3 on = _camera.WorldToScreenPoint(_points.Eye(a.Position) + Vector3.up * 1f);
                         if (on.z < 1f) continue;
+                        _quietFor = 0f;
                         Color c = a.Team == Team.Blue ? BlueOne : RedOne; c.a = Mathf.Lerp(0.95f, 0.5f, on.z / SeesFor);
                         Tag(n++, new Vector2(on.x / unit, on.y / unit), "v", c, false);
                     }
@@ -160,7 +181,7 @@ namespace DinoHunt.View
             _nest.enabled = alive && _sim.IsRunning && far > _points.NestRadius + 4f;
             if (!_nest.enabled) return;
             Mark(_nest, _points.Eye(_points.Nest) + Vector3.up * 2f, unit);
-            _nest.text = $"NEST\n<size=12>{Metres(_points.Nest)}</size>";
+            _nest.text = $"NEST\n<size=14>{Metres(_points.Nest)}</size>";
         }
 
         private string Metres(Vector3 place) => Mathf.RoundToInt(Vector3.Distance(place, _me.Position) / 2f) + " m";
@@ -174,7 +195,7 @@ namespace DinoHunt.View
             if (on.z < 0.5f) // behind: at the side it is nearer to
                 at = new Vector2(_camera.transform.InverseTransformPoint(place).x >= 0f ? w : 0f, 330f);
             at.x = Mathf.Clamp(at.x, 80f, w - 80f);
-            at.y = Mathf.Clamp(at.y, 120f, 590f);
+            at.y = Mathf.Clamp(at.y, 120f, 540f); // under the score and the line of news
             Tag(n, at, text, color);
             return n + 1;
         }
