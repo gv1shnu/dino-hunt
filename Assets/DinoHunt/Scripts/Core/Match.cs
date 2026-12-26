@@ -89,7 +89,7 @@ namespace DinoHunt.Core
         }
 
         /// <summary>Set up the next round. The host starts and steps <see cref="Sim"/>, and calls EndRound when it stops running.</summary>
-        /// <param name="player">The soldier a person plays, or null.</param>
+        /// <param name="brain">Who decides for the soldiers, and who plays a raptor. Null = the usual AI.</param>
         public Simulation NextRound(IAgentBrain brain = null, IEventSink watcher = null)
         {
             Round++;
@@ -100,8 +100,11 @@ namespace DinoHunt.Core
             MatchConfig config = Config.Clone();
             config.seed = SeedFor(Config.seed, Round);
             _round.Clear();
-            _sink.Write(Head("round_start").Int("round", Round).Int("seed", (long)config.seed).Bool("camps_swapped", Swapped)
-                .Int("player", brain is PlayerBrain p ? p.AgentId : -1).End());
+            var player = brain as PlayerBrain;
+            JsonLine start = Head("round_start").Int("round", Round).Int("seed", (long)config.seed).Bool("camps_swapped", Swapped)
+                .Int("player", player?.AgentId ?? -1);
+            if (player != null && player.PlaysRaptor) start.Bool("plays_raptor", true);
+            _sink.Write(start.End());
             Sim = new Simulation(config, Points, _path, _los, new MultiSink(_sink, _round, watcher), _snapshots, brain,
                 Rounds > 1 ? _id + "_r" + Round : _id);
             return Sim;

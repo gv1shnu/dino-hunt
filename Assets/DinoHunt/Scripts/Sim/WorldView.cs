@@ -93,11 +93,12 @@ namespace DinoHunt.Sim
         }
 
         /// <summary>Range + facing-cone + line-of-sight check. The perception primitive everything else here is built on.</summary>
-        public bool CanPerceive(Agent self, Vector3 targetPos)
+        /// <param name="share">Of the sight range: less than 1 for something that takes care not to be seen.</param>
+        public bool CanPerceive(Agent self, Vector3 targetPos, float share = 1f)
         {
             Vector3 to = targetPos - self.Position; to.y = 0f;
             float dist = to.magnitude;
-            if (dist > _sightRange) return false;
+            if (dist > _sightRange * share) return false;
 
             if (dist > 0.01f)
             {
@@ -109,16 +110,16 @@ namespace DinoHunt.Sim
         }
 
         /// <summary>In sight now, or seen a moment ago.</summary>
-        private bool Knows(Agent self, Vector3 pos, ref double[] sawAt, int index, int count)
+        private bool Knows(Agent self, Vector3 pos, ref double[] sawAt, int index, int count, float share = 1f)
         {
-            if (SightMemorySeconds <= 0f) return CanPerceive(self, pos);
+            if (SightMemorySeconds <= 0f) return CanPerceive(self, pos, share);
             if (sawAt == null)
             {
                 sawAt = new double[count];
                 for (int i = 0; i < count; i++) sawAt[i] = double.NegativeInfinity;
             }
             if (sawAt[index] == _now) return true; // already looked this tick
-            if (CanPerceive(self, pos))
+            if (CanPerceive(self, pos, share))
             {
                 sawAt[index] = _now;
                 return true;
@@ -127,7 +128,7 @@ namespace DinoHunt.Sim
         }
 
         private bool KnowsAgent(Agent self, int i) => Knows(self, Agents[i].Position, ref self.SawAgentAt, i, Agents.Count);
-        private bool KnowsRaptor(Agent self, int i) => Knows(self, Raptors[i].Position, ref self.SawRaptorAt, i, Raptors.Count);
+        private bool KnowsRaptor(Agent self, int i) => Knows(self, Raptors[i].Position, ref self.SawRaptorAt, i, Raptors.Count, Raptors[i].Noticed);
 
         public Vector3 OwnBase(Agent a) => a.Team == Team.Blue ? Points.BlueBase : Points.RedBase;
 

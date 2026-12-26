@@ -241,5 +241,8 @@ namespace DinoHunt.Core
 
         [Header("A soldier played by a person")]
         public PlayerConfig player = new PlayerConfig();
+
+        [Header("A raptor played by a person")]
+        public RaptorPlayerConfig raptorPlayer = new RaptorPlayerConfig();
     }
 }

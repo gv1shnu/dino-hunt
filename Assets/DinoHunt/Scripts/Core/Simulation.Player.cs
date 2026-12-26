@@ -57,11 +57,11 @@ namespace DinoHunt.Core
             {
                 Player = agent;
                 agent.Weapon = new WeaponState(rules.rifle, rules.pistol);
-                Log.PlayerJoined(agent);
+                Log.PlayerJoined(AgentId(agent), TeamName(agent));
             }
 
             PlayerCommand before = _command;
-            if (!command.Equals(before)) Log.PlayerInput(agent, command);
+            if (!command.Equals(before)) Log.PlayerInput(AgentId(agent), command);
             _command = command;
             bool Pressed(PlayerKeys key) => command.Has(key) && !before.Has(key);
 
@@ -74,7 +74,7 @@ namespace DinoHunt.Core
             float speed = agent.Speed * (agent.CarriedEgg != null ? Config.carrySpeedMultiplier : 1f) * (command.Has(PlayerKeys.Quiet) ? rules.quietSpeed : 1f);
             Vector3 wish = Vector3.ClampMagnitude(new Vector3(command.Strafe, 0f, command.Ahead) * 0.01f, 1f);
             Vector3 from = agent.Position;
-            WalkAlongWalls(agent, heading * wish * (speed * dt));
+            agent.Position = AlongWalls(from, heading * wish * (speed * dt));
             float pace = Mathf.Clamp01((agent.Position - from).magnitude / (agent.Speed * dt));
             _pace = Mathf.MoveTowards(_pace, pace, dt / rules.settleSeconds);
 
@@ -106,18 +106,18 @@ namespace DinoHunt.Core
         }
 
         /// <summary>Straight ahead when that is free, or else along the wall that is in the way, more slowly the squarer it is met.</summary>
-        private void WalkAlongWalls(Agent agent, Vector3 step)
+        private Vector3 AlongWalls(Vector3 from, Vector3 step)
         {
-            if (step.sqrMagnitude < 1e-10f) return;
+            if (step.sqrMagnitude < 1e-10f) return from;
             var ground = _pathfinder as IGroundCheck;
             for (int i = 0; i <= 10; i++)
             {
                 float turn = (i + 1) / 2 * 16f * (i % 2 == 0 ? 1f : -1f);
-                Vector3 to = agent.Position + Quaternion.Euler(0f, turn, 0f) * step * Mathf.Cos(turn * Mathf.Deg2Rad);
-                if (ground != null && !ground.IsClear(agent.Position, to)) continue;
-                agent.Position = to;
-                return;
+                Vector3 to = from + Quaternion.Euler(0f, turn, 0f) * step * Mathf.Cos(turn * Mathf.Deg2Rad);
+                if (ground != null && !ground.IsClear(from, to)) continue;
+                return to;
             }
+            return from;
         }
 
         private void PickUpEgg(Agent agent)

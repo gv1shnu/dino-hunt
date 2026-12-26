@@ -106,6 +106,7 @@ namespace DinoHunt.Core
                 SpawnAgents();
                 SpawnEggs();
                 SpawnRaptors();
+                GiveRaptorTo(brain as PlayerBrain);
             }
 
             _world = new WorldView(_agents, _raptors, _eggs, _points, _los, config.agentSightRange, config.agentFovDegrees)
@@ -554,6 +555,7 @@ namespace DinoHunt.Core
             target.Health -= amount;
             target.LastAttacker = attacker;            // low-priority "whoever last hurt it" aggro (GDD §8.3 #4)
             target.LastAttackerTime = Clock.Time;
+            RaptorHurt?.Invoke(target, attacker.Position);
             Log.RaptorDamage(target, amount, AgentId(attacker), Mathf.Max(0f, target.Health));
 
             if (target.Health <= 0f)
@@ -619,22 +621,11 @@ namespace DinoHunt.Core
             float dt = Config.fixedDeltaTime;
             if (r.AttackCooldown > 0f) r.AttackCooldown -= dt;
 
-            // Drop a dead or out-of-sight target (give-up timer).
-            if (r.Target != null)
+            ForgetLostPrey(r, dt);
+            if (r == PlayedRaptor)
             {
-                if (!r.Target.IsAlive)
-                {
-                    r.Target = null;
-                }
-                else if (CanRaptorSense(r, r.Target) && WithinReach(r, r.Target))
-                {
-                    r.LostSightTimer = 0f;
-                }
-                else
-                {
-                    r.LostSightTimer += dt;
-                    if (r.LostSightTimer >= Config.raptorGiveUpSeconds) r.Target = null;
-                }
+                StepPlayedRaptor(r, _raptorPlayer.NextCommand());
+                return;
             }
 
             // Leash: too far from the nest -> abandon the hunt and head back.
@@ -650,9 +641,7 @@ namespace DinoHunt.Core
                     r.LostSightTimer = 0f;
                     r.State = RaptorState.Hunting;
                     ClaimApproachArc(r, prey);
-                    Log.RaptorAggro(r, prey);
-                    Log.RaptorScreech(r); // the theft can't be quiet — announces across the sector
-                    _world.RaiseRaptorAlert(r.Position, Clock.Time, Config.raptorAlertSeconds, Config.raptorAlertRadius); // sound: bounded in time and earshot, not blocked by facing/cover
+                    ScreamAt(r, prey);
                 }
             }
 
@@ -708,6 +697,33 @@ namespace DinoHunt.Core
             {
                 r.State = RaptorState.Idle;
             }
+        }
+
+        /// <summary>Drop a dead or out-of-sight target (give-up timer).</summary>
+        private void ForgetLostPrey(Raptor r, float dt)
+        {
+            if (r.Target == null) return;
+            if (!r.Target.IsAlive)
+            {
+                r.Target = null;
+            }
+            else if (CanRaptorSense(r, r.Target) && WithinReach(r, r.Target))
+            {
+                r.LostSightTimer = 0f;
+            }
+            else
+            {
+                r.LostSightTimer += dt;
+                if (r.LostSightTimer >= Config.raptorGiveUpSeconds) r.Target = null;
+            }
+        }
+
+        /// <summary>A hunt begins, and it can't be quiet: every soldier in earshot knows.</summary>
+        private void ScreamAt(Raptor r, Agent prey)
+        {
+            Log.RaptorAggro(r, prey);
+            Log.RaptorScreech(r);
+            _world.RaiseRaptorAlert(r.Position, Clock.Time, Config.raptorAlertSeconds, Config.raptorAlertRadius); // sound: bounded in time and earshot, not blocked by facing/cover
         }
 
         // ---- pack behaviour (GDD §8.5) ----
@@ -931,15 +947,19 @@ namespace DinoHunt.Core
                 }
             }
 
-            // Clamp to the leash around its territory.
+            r.Position = OnItsLeash(r, next);
+        }
+
+        /// <summary>Clamp a step to the leash around the raptor's territory.</summary>
+        private Vector3 OnItsLeash(Raptor r, Vector3 next)
+        {
             Vector3 centre = Territory(r), fromCentre = next - centre; fromCentre.y = 0f;
             if (fromCentre.magnitude > Config.raptorLeashDistance)
             {
                 next = centre + fromCentre.normalized * Config.raptorLeashDistance;
                 if (_ground != null && !_ground.IsClear(r.Position, next)) next = r.Position; // not sideways through a wall
             }
-
-            r.Position = next;
+            return next;
         }
 
         private void RaptorAttack(Raptor r, Agent target)

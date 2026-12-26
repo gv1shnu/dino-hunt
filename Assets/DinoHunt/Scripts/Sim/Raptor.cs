@@ -43,6 +43,14 @@ namespace DinoHunt.Sim
         /// <summary>True once this raptor has stopped circling and charged.</summary>
         public bool Committed;
 
+        // Only a raptor a person plays leaps, stumbles or stalks unseen. See Simulation.RaptorPlayer.cs.
+
+        /// <summary>Seconds left of the leap it is in, of its stumble after a missed one, and until it may leap again.</summary>
+        public float LeapLeft, StumbleLeft, LeapCooldown;
+
+        /// <summary>How far off soldiers notice it, as a share of how far they see. 1 = like anything else.</summary>
+        public float Noticed = 1f;
+
         /// <summary>This raptor's lair index in ArenaPoints.RaptorHides, or -1 when the arena has none.</summary>
         public int HideIndex = -1;
 

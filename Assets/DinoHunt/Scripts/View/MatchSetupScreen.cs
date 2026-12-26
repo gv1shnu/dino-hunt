@@ -1,7 +1,6 @@
 using System;
 using DinoHunt.Arena;
 using DinoHunt.Core;
-using DinoHunt.Sim;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -9,7 +8,7 @@ using UnityEngine.UI;
 namespace DinoHunt.View
 {
     /// <summary>
-    /// Shown before a match: play as a soldier of either team, the counts, the rounds, how well the AI shoots, the map, and two ways to only look on. It only edits a
+    /// Shown before a match: the side to play on, the counts, the rounds, how well the AI shoots, the map, and two ways to only look on. It only edits a
     /// MatchSetup and hands it back — limits live in MatchSetup and the simulation never sees this.
     /// </summary>
     public sealed class MatchSetupScreen : MonoBehaviour
@@ -21,21 +20,22 @@ namespace DinoHunt.View
         private MatchSetup _setup;
         private Action<MatchSetup> _onStart;
         private Action<MatchSetup> _onWalk;
-        private Action<MatchSetup, Team> _onPlay;
-        private Team _team;
-        private Image _blue, _red;
+        private Action<MatchSetup, PlayerSide> _onPlay;
+        private PlayerSide _side;
+        private readonly Image[] _sides = new Image[3];
+        private Text _keys;
         private Action<ArenaMap> _onMap;
         private ArenaMap _map;
         private Text _mapName;
         private Stepper _soldiers, _eggs, _raptors, _rounds, _aim;
 
-        public static MatchSetupScreen Show(MatchSetup initial, ArenaMap map, Team team, Action<MatchSetup, Team> onPlay, Action<MatchSetup> onStart,
+        public static MatchSetupScreen Show(MatchSetup initial, ArenaMap map, PlayerSide side, Action<MatchSetup, PlayerSide> onPlay, Action<MatchSetup> onStart,
                                             Action<ArenaMap> onMap, Action<MatchSetup> onWalk)
         {
             var screen = MenuUi.CreateCanvas("MatchSetupScreen").gameObject.AddComponent<MatchSetupScreen>();
             screen._setup = initial;
             screen._map = map;
-            screen._team = team;
+            screen._side = side;
             screen._onPlay = onPlay;
             screen._onStart = onStart;
             screen._onMap = onMap;
@@ -53,9 +53,10 @@ namespace DinoHunt.View
             _mapName = MenuUi.Label(panel, "MapName", new Vector2(0f, 272f), new Vector2(480f, 56f), "", 44, Color.white, style: FontStyle.Bold);
             MenuUi.Label(panel, "Subtitle", new Vector2(0f, 234f), new Vector2(480f, 24f),
                 "Blue and Red soldiers raid one raptor family's nest", 15, Muted);
-            Button play = MenuUi.Button(panel, "PlayButton", MenuUi.Middle, new Vector2(0f, 184f), new Vector2(440f, 58f), "PLAY AS A SOLDIER", 26, Play, StartColor);
-            _blue = AddTeam(panel, "BlueTeamButton", -112f, "BLUE TEAM", new Color(0.16f, 0.32f, 0.62f), Team.Blue);
-            _red = AddTeam(panel, "RedTeamButton", 112f, "RED TEAM", new Color(0.60f, 0.20f, 0.18f), Team.Red);
+            Button play = MenuUi.Button(panel, "PlayButton", MenuUi.Middle, new Vector2(0f, 184f), new Vector2(440f, 58f), "PLAY", 26, Play, StartColor);
+            AddSide(panel, "BlueTeamButton", -149f, "BLUE TEAM", new Color(0.16f, 0.32f, 0.62f), PlayerSide.Blue);
+            AddSide(panel, "RedTeamButton", 0f, "RED TEAM", new Color(0.60f, 0.20f, 0.18f), PlayerSide.Red);
+            AddSide(panel, "RaptorsButton", 149f, "RAPTORS", new Color(0.33f, 0.40f, 0.14f), PlayerSide.Raptors);
 
             _soldiers = AddStepper(panel, 78f, "Soldiers per team", $"{MatchSetup.MinSoldiersPerTeam} to {MatchSetup.MaxSoldiersPerTeam}", step => With(soldiers: step));
             _eggs = AddStepper(panel, 34f, "Eggs", $"{MatchSetup.MinEggs} to {MatchSetup.MaxEggs}, new every round", step => With(eggs: step));
@@ -66,21 +67,20 @@ namespace DinoHunt.View
             MenuUi.Button(panel, "MapButton", MenuUi.Middle, new Vector2(0f, -146f), new Vector2(440f, 34f), "Other map", 15, NextMap);
             MenuUi.Button(panel, "WalkButton", MenuUi.Middle, new Vector2(-112f, -194f), new Vector2(216f, 42f), "WALK THE MAP", 16, WalkMap);
             MenuUi.Button(panel, "StartButton", MenuUi.Middle, new Vector2(112f, -194f), new Vector2(216f, 42f), "WATCH AN AI MATCH", 16, StartMatch);
-            MenuUi.Label(panel, "Keys", new Vector2(0f, -258f), new Vector2(480f, 66f),
-                "WASD to run, Shift to walk, mouse to aim and shoot\nR to reload, E to pick up an egg, G to drop it\nSteal eggs from the nest and bring them home.", 14, Muted);
+            _keys = MenuUi.Label(panel, "Keys", new Vector2(0f, -258f), new Vector2(480f, 66f),
+                "", 14, Muted);
             EventSystem.current.SetSelectedGameObject(play.gameObject); // Enter starts straight away
         }
 
-        /// <summary>One side to choose. Returns the frame that lights up when it is the chosen one.</summary>
-        private Image AddTeam(RectTransform panel, string name, float x, string text, Color color, Team team)
+        /// <summary>One side to choose, in a frame that lights up when it is the chosen one.</summary>
+        private void AddSide(RectTransform panel, string name, float x, string text, Color color, PlayerSide side)
         {
-            var frame = MenuUi.Box(panel, name + " frame", MenuUi.Middle, new Vector2(x, 126f), new Vector2(222f, 44f), Color.white).GetComponent<Image>();
-            MenuUi.Button(panel, name, MenuUi.Middle, new Vector2(x, 126f), new Vector2(214f, 36f), text, 16, () =>
+            _sides[(int)side] = MenuUi.Box(panel, name + " frame", MenuUi.Middle, new Vector2(x, 126f), new Vector2(148f, 44f), Color.white).GetComponent<Image>();
+            MenuUi.Button(panel, name, MenuUi.Middle, new Vector2(x, 126f), new Vector2(140f, 36f), text, 16, () =>
             {
-                _team = team;
+                _side = side;
                 Refresh();
             }, color);
-            return frame;
         }
 
         private Stepper AddStepper(RectTransform panel, float y, string label, string about, Func<int, MatchSetup> stepped)
@@ -108,11 +108,15 @@ namespace DinoHunt.View
         private void Refresh()
         {
             _mapName.text = _map == ArenaMap.FallenBase ? "FALLEN BASE" : "RANDOM ARENA";
-            _blue.enabled = _team == Team.Blue;
-            _red.enabled = _team == Team.Red;
+            bool raptor = _side == PlayerSide.Raptors;
+            if (raptor && _setup.Raptors == 0) _setup = With(raptors: 1); // the player's own
+            for (int i = 0; i < _sides.Length; i++) _sides[i].enabled = i == (int)_side;
+            _keys.text = raptor
+                ? "WASD to run, C to stalk, Shift to charge, Space to leap\nLeft mouse button to bite, R to roar\nStop the eggs getting home."
+                : "WASD to run, Shift to walk, mouse to aim and shoot\nR to reload, E to pick up an egg, G to drop it\nSteal eggs from the nest and bring them home.";
             _soldiers.Show(_setup.SoldiersPerTeam, MatchSetup.MinSoldiersPerTeam, MatchSetup.MaxSoldiersPerTeam);
             _eggs.Show(_setup.Eggs, MatchSetup.MinEggs, MatchSetup.MaxEggs);
-            _raptors.Show(_setup.Raptors, MatchSetup.MinRaptors, MatchSetup.MaxRaptors);
+            _raptors.Show(_setup.Raptors, raptor ? 1 : MatchSetup.MinRaptors, MatchSetup.MaxRaptors);
             _rounds.Show(_setup.Rounds, MatchSetup.MinRounds, MatchSetup.MaxRounds);
             _aim.Show((int)_setup.Aim, (int)AimLevel.Easy, (int)AimLevel.Hard, _setup.Aim.ToString());
         }
@@ -127,7 +131,7 @@ namespace DinoHunt.View
         private void Play()
         {
             Destroy(gameObject);
-            _onPlay(_setup, _team);
+            _onPlay(_setup, _side);
         }
 
         private void WalkMap()

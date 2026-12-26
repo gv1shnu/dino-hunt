@@ -21,7 +21,7 @@ namespace DinoHunt.View
         private Text _next;
         private Action _done;
 
-        public static void Show(Match match, RoundResult round, Func<string, string> nameOf, Action done)
+        public static void Show(Match match, RoundResult round, Func<string, string> nameOf, string playedRaptor, Action done)
         {
             Canvas canvas = MenuUi.CreateCanvas("RoundBreak");
             canvas.sortingOrder = 4; // over the player's view, under the pause menu
@@ -37,6 +37,7 @@ namespace DinoHunt.View
             Row(panel, 24f, "eggs brought home this round", 14, Soft);
             Row(panel, -14f, "Match so far    " + Score(match.BlueEggs, match.RedEggs), 20, Color.white);
             Row(panel, -52f, WhatRaptorsDid(r, match.Config.raptorCount), 16, Raptors);
+            if (playedRaptor != null) Row(panel, -110f, WhatOneDid(r, playedRaptor), 16, Color.white);
             Row(panel, -82f, round.Best == null ? "" : "Best soldier: " + Describe(round.Best, nameOf), 16, Color.white);
             it._next = Row(panel, -138f, "", 17, Soft);
         }
@@ -69,6 +70,13 @@ namespace DinoHunt.View
             int caught = 0;
             foreach (AgentStats a in r.Agents) caught += a.DeathByRaptor;
             return $"Raptors: brought down {caught} soldier{(caught == 1 ? "" : "s")}, lost {r.RaptorsKilled} of {raptors}";
+        }
+
+        /// <summary>The deeds of the raptor the person played.</summary>
+        public static string WhatOneDid(MatchResult r, string raptor)
+        {
+            r.Raptors.TryGetValue(raptor, out (int Bites, int Kills) did);
+            return $"You: {did.Bites} bite{(did.Bites == 1 ? "" : "s")}, brought down {did.Kills} soldier{(did.Kills == 1 ? "" : "s")}";
         }
 
         private static string Describe(AgentStats a, Func<string, string> nameOf)

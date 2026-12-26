@@ -6,7 +6,7 @@ using UnityEngine;
 namespace DinoHunt.Sim
 {
     [Flags]
-    public enum PlayerKeys { None = 0, Fire = 1, Reload = 2, Use = 4, Drop = 8, Quiet = 16 }
+    public enum PlayerKeys { None = 0, Fire = 1, Reload = 2, Use = 4, Drop = 8, Quiet = 16, Charge = 32, Leap = 64, Roar = 128 }
 
     /// <summary>
     /// What a person does during one tick. Whole numbers only, so the line written to the log is exactly what
@@ -38,13 +38,13 @@ namespace DinoHunt.Sim
     }
 
     /// <summary>
-    /// Hands one soldier to a person and leaves everyone else to the AI. The host sets the command before each
-    /// step; the simulation carries it out like any other decision.
+    /// Hands one soldier or one raptor to a person and leaves everyone else to the AI. The host sets the command
+    /// before each step; the simulation carries it out like any other decision.
     /// </summary>
     public sealed class PlayerBrain : IAgentBrain
     {
         private readonly IAgentBrain _others;
-        public readonly int AgentId;
+        public readonly int AgentId; // -1 = the person plays a raptor
         public PlayerCommand Command;
 
         /// <summary>Commands by tick, to play a logged match again without anyone at the controls. Null = a person decides.</summary>
@@ -57,15 +57,25 @@ namespace DinoHunt.Sim
             _others = others ?? new UtilityBrain();
         }
 
+        /// <summary>For a person who plays one of the raptors. The simulation picks which: see Simulation.PlayedRaptor.</summary>
+        public static PlayerBrain ForRaptor(IAgentBrain others = null) => new PlayerBrain(-1, others);
+        public bool PlaysRaptor => AgentId < 0;
+
         /// <summary>The soldier in the middle of a team's line, by the order the simulation creates them in.</summary>
         public static int IdFor(Team team, int teamSize) => teamSize / 2 * 2 + (team == Team.Red ? 1 : 0);
 
         public Decision Decide(Agent agent, WorldView world)
         {
             if (agent.Id != AgentId) return _others.Decide(agent, world);
-            _tick++; // asked once a tick for as long as the soldier lives
+            return new Decision { Type = ActionType.Manual, Command = NextCommand(), Destination = agent.Position, Intent = agent.CarriedEgg != null ? "carrying (player)" : "fighting (player)" };
+        }
+
+        /// <summary>What the person does this tick. Asked once a tick for as long as the one they play lives.</summary>
+        public PlayerCommand NextCommand()
+        {
+            _tick++;
             if (Script != null && Script.TryGetValue(_tick, out PlayerCommand next)) Command = next;
-            return new Decision { Type = ActionType.Manual, Command = Command, Destination = agent.Position, Intent = agent.CarriedEgg != null ? "carrying (player)" : "fighting (player)" };
+            return Command;
         }
     }
 

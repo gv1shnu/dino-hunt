@@ -23,10 +23,13 @@ namespace DinoHunt.View
         private GUIStyle _title, _header, _row, _sub;
 
         private System.Func<string, string> _nameOf;
+        private System.Func<string> _playedRaptor;
 
         /// <param name="nameOf">Turns an id from the log into a name to show.</param>
-        public void Init(Match match, System.Func<string, string> nameOf)
+        /// <param name="playedRaptor">The id of the raptor a person plays, or null.</param>
+        public void Init(Match match, System.Func<string, string> nameOf, System.Func<string> playedRaptor)
         {
+            _playedRaptor = playedRaptor;
             _match = match;
             _nameOf = nameOf;
         }
@@ -73,7 +76,7 @@ namespace DinoHunt.View
             GuiScale.Apply();
 
             const float w = 720f, rowHeight = 19f;
-            float h = Mathf.Max(420f, (single ? 150f : 200f) + r.Agents.Count * rowHeight); // grows for bigger teams
+            float h = Mathf.Max(420f, (single ? 170f : 220f) + r.Agents.Count * rowHeight); // grows for bigger teams
             var panel = new Rect((GuiScale.Width - w) * 0.5f, (GuiScale.Height - h) * 0.5f, w, h);
 
             var prev = GUI.color;
@@ -127,6 +130,8 @@ namespace DinoHunt.View
                 y += rowHeight;
             }
 
+            string raptor = _playedRaptor();
+            if (raptor != null) GUI.Label(new Rect(panel.x, panel.y + h - 50f, w, 18f), RoundBreak.WhatOneDid(r, raptor), _sub);
             GUI.Label(new Rect(panel.x, panel.y + h - 28f, w, 18f),
                 "delivery rate = eggs delivered ÷ eggs taken    ·    points and kills are never summed", _sub);
         }

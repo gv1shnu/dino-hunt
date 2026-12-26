@@ -1,10 +1,12 @@
 using DinoHunt.Arena;
 using DinoHunt.Core;
-using DinoHunt.Sim;
 using UnityEngine;
 
 namespace DinoHunt.View
 {
+    /// <summary>The side a person plays on.</summary>
+    public enum PlayerSide { Blue, Red, Raptors }
+
     /// <summary>
     /// Remembers the last match setup between sessions. Loading goes through the MatchSetup
     /// constructor, so a stale or hand-edited value can never start an illegal match.
@@ -33,11 +35,15 @@ namespace DinoHunt.View
         }
 
         /// <summary>The side the player fights on.</summary>
-        public static Team LoadTeam() => PlayerPrefs.GetInt(TeamKey, 0) == 1 ? Team.Red : Team.Blue;
-
-        public static void SaveTeam(Team team)
+        public static PlayerSide LoadSide()
         {
-            PlayerPrefs.SetInt(TeamKey, team == Team.Red ? 1 : 0);
+            int side = PlayerPrefs.GetInt(TeamKey, 0);
+            return side == 1 ? PlayerSide.Red : side == 2 ? PlayerSide.Raptors : PlayerSide.Blue;
+        }
+
+        public static void SaveSide(PlayerSide side)
+        {
+            PlayerPrefs.SetInt(TeamKey, (int)side);
             PlayerPrefs.Save();
         }
 

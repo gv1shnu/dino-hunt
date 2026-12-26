@@ -186,6 +186,7 @@ namespace DinoHunt.Editor
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.importCameras = importer.importLights = false;
+            importer.isReadable = true; // RaptorBody cuts the head and the arms out of it
         }
 
         private void OnPreprocessAnimation()

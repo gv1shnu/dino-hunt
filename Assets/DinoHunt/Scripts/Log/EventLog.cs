@@ -53,11 +53,11 @@ namespace DinoHunt.Logging
 
         private static readonly string[] ZoneNames = { "none", "head", "body", "legs" };
 
-        public void PlayerJoined(Agent a) => _sink.Write(Head("player_joined").Str("actor", Id(a)).Str("team", TeamName(a)).End());
+        public void PlayerJoined(string actor, string team) => _sink.Write(Head("player_joined").Str("actor", actor).Str("team", team).End());
 
         /// <summary>What the person at the controls did, whenever it changes. With the seed this is the whole match: see PlayerInputLog.</summary>
-        public void PlayerInput(Agent a, in PlayerCommand c) =>
-            _sink.Write(Head("player_input").Str("actor", Id(a)).Int("tick", _clock.Tick).Int("strafe", c.Strafe).Int("ahead", c.Ahead)
+        public void PlayerInput(string actor, in PlayerCommand c) =>
+            _sink.Write(Head("player_input").Str("actor", actor).Int("tick", _clock.Tick).Int("strafe", c.Strafe).Int("ahead", c.Ahead)
                 .Int("yaw", c.Yaw).Int("pitch", c.Pitch).Int("keys", (int)c.Keys).End());
 
         public void Damage(Agent target, float amount, string byId, float remainingHp) =>
@@ -84,6 +84,10 @@ namespace DinoHunt.Logging
 
         public void RaptorScreech(Raptor r) =>
             _sink.Write(Head("raptor_screech").Str("actor", r.LogId).Pos("pos", r.Position).End());
+
+        /// <summary>A leap by a raptor a person plays, once it is over: whom it caught, or "none".</summary>
+        public void RaptorLeap(Raptor r, Agent caught) =>
+            _sink.Write(Head("raptor_leap").Str("actor", r.LogId).Str("caught", caught != null ? Id(caught) : "none").Pos("pos", r.Position).End());
 
         public void RaptorDeath(Raptor r, string killerId) =>
             _sink.Write(Head("raptor_death").Str("actor", r.LogId).Str("killer", killerId).End());

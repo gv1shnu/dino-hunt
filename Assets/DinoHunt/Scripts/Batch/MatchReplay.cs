@@ -24,6 +24,8 @@ namespace DinoHunt.Batch
         private readonly Dictionary<int, int> _player = new Dictionary<int, int>(); // by round
         private readonly Dictionary<int, Dictionary<int, PlayerCommand>> _commands = new Dictionary<int, Dictionary<int, PlayerCommand>>();
 
+        private readonly HashSet<int> _raptorRounds = new HashSet<int>();
+
         /// <summary>The settings as the log's first line carries them.</summary>
         public static string Settings(MatchConfig config, ArenaLayout layout, string paths) =>
             "paths=" + paths + ";" + SettingsText.Write(config) + SettingsText.Write(layout, "map.");
@@ -49,6 +51,7 @@ namespace DinoHunt.Batch
                         replay.Keep(round, typed);
                         round = int.Parse(JsonRead.Field(line, "round"), CultureInfo.InvariantCulture);
                         replay._player[round] = int.Parse(JsonRead.Field(line, "player"), CultureInfo.InvariantCulture);
+                        if (line.Contains("\"plays_raptor\":true")) replay._raptorRounds.Add(round);
                         break;
                     case "player_input":
                         typed.Add(line);
@@ -66,8 +69,9 @@ namespace DinoHunt.Batch
             typed.Clear();
         }
 
-        /// <summary>Who decides in a round: the usual AI, with the person's own commands for the soldier they played.</summary>
+        /// <summary>Who decides in a round: the usual AI, with the person's own commands for the soldier or raptor they played.</summary>
         public IAgentBrain BrainFor(int round) =>
+            _raptorRounds.Contains(round) ? new PlayerBrain(-1) { Script = _commands[round] } :
             _player.TryGetValue(round, out int id) && id >= 0 ? new PlayerBrain(id) { Script = _commands[round] } : null;
 
         /// <summary>Play it again headless. Only repeats a match that was headless in the first place.</summary>

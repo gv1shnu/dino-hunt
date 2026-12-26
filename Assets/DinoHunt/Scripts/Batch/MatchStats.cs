@@ -61,6 +61,15 @@ namespace DinoHunt.Batch
 
         public readonly List<AgentStats> Agents = new List<AgentStats>();
 
+        /// <summary>Raptors that did something, by id: bites that landed and soldiers brought down.</summary>
+        public readonly Dictionary<string, (int Bites, int Kills)> Raptors = new Dictionary<string, (int, int)>();
+
+        internal void CountRaptor(string id, int bites, int kills)
+        {
+            Raptors.TryGetValue(id, out (int Bites, int Kills) n);
+            Raptors[id] = (n.Bites + bites, n.Kills + kills);
+        }
+
         public AgentStats Agent(string id)
         {
             for (int i = 0; i < Agents.Count; i++)
@@ -103,7 +112,11 @@ namespace DinoHunt.Batch
                     case "damage":
                     {
                         string by = JsonRead.Field(line, "by");
-                        if (by != null && by.StartsWith("raptor")) break; // raptor claws aren't an agent's doing
+                        if (by != null && by.StartsWith("raptor")) // raptor claws aren't an agent's doing
+                        {
+                            r.CountRaptor(by, 1, 0);
+                            break;
+                        }
                         r.Agent(by).DamageDealt += JsonRead.Number(line, "amount");
                         break;
                     }
@@ -117,7 +130,11 @@ namespace DinoHunt.Batch
                         var victim = r.Agent(JsonRead.Field(line, "actor"));
                         victim.Survived = false;
                         string cause = JsonRead.Field(line, "cause");
-                        if (cause == "raptor") victim.DeathByRaptor++;
+                        if (cause == "raptor")
+                        {
+                            victim.DeathByRaptor++;
+                            r.CountRaptor(JsonRead.Field(line, "killer") ?? "raptor", 0, 1);
+                        }
                         else
                         {
                             victim.DeathByEnemy++;
