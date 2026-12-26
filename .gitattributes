@@ -13,6 +13,9 @@
 *.ttf filter=lfs diff=lfs merge=lfs -text
 *.otf filter=lfs diff=lfs merge=lfs -text
 
+# The pictures in the README are ordinary Git files, so they show without LFS
+docs/media/** -filter -diff -merge -text
+
 # Unity's own text files: the same line endings on every machine
 *.meta text eol=lf
 *.unity text eol=lf
