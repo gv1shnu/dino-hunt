@@ -68,7 +68,7 @@ Update this list in every pull request, so it always says where the work stands.
 **Next: v0.2, easier to get into**
 
 - [ ] A first match that teaches the game
-- [ ] A trot for the raptor, so its feet don't slide
+- [x] A trot for the raptor, so its feet don't slide
 - [ ] Less foot sliding on the soldiers
 - [ ] Version number in the game's menus and logs, and a changelog
 - [ ] New demo video with the version on screen

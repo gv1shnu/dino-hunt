@@ -16,6 +16,7 @@ namespace DinoHunt.Editor
         private const string ScenePath = "Assets/DinoHunt/Scenes/Arena.unity";
         public const string SoldierPath = "Assets/DinoHunt/Art/Soldier/Soldier.fbx";
         public const string RaptorPath = "Assets/DinoHunt/Art/Raptor/Raptor.fbx";
+        public const string TrotPath = "Assets/DinoHunt/Art/Raptor/RaptorTrot.fbx"; // the same bones, and only this movement
 
         // Ground the feet cover at normal playback, in metres a second on a raptor 5 m long: 0.30 of its length in
         // the 40 frames of a stalking stride, 0.925 in the 16 of a running one. UnitModel mixes them for paces between.
@@ -48,7 +49,7 @@ namespace DinoHunt.Editor
             var clips = AssetDatabase.LoadAllAssetsAtPath(RaptorPath).OfType<AnimationClip>().ToArray();
             raptor.FindPropertyRelative("stalk").objectReferenceValue = FindClip(clips, "Stalk");
             raptor.FindPropertyRelative("stalkClipSpeed").floatValue = StalkSpeed * perMetre;
-            raptor.FindPropertyRelative("trot").objectReferenceValue = FindClip(clips, "Trot");
+            raptor.FindPropertyRelative("trot").objectReferenceValue = FindClip(AssetDatabase.LoadAllAssetsAtPath(TrotPath).OfType<AnimationClip>().ToArray(), "Trot");
             raptor.FindPropertyRelative("trotClipSpeed").floatValue = TrotSpeed * perMetre;
             raptor.FindPropertyRelative("lunge").objectReferenceValue = FindClip(clips, "Lunge");
             raptor.FindPropertyRelative("death").objectReferenceValue = FindClip(clips, "Death");
@@ -169,9 +170,11 @@ namespace DinoHunt.Editor
             importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), name), m);
         }
 
+        private static bool Ours(string path) => path == ArtSetup.RaptorPath || path == ArtSetup.TrotPath;
+
         private void OnPreprocessModel()
         {
-            if (assetPath != ArtSetup.RaptorPath) return;
+            if (!Ours(assetPath)) return;
             var importer = (ModelImporter)assetImporter;
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
@@ -181,7 +184,7 @@ namespace DinoHunt.Editor
 
         private void OnPreprocessAnimation()
         {
-            if (assetPath != ArtSetup.RaptorPath) return;
+            if (!Ours(assetPath)) return;
             var importer = (ModelImporter)assetImporter;
             ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
             foreach (ModelImporterClipAnimation clip in clips)

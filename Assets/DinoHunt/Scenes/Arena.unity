@@ -428,7 +428,7 @@ MonoBehaviour:
     move: {fileID: -3123440188449852770, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
     action: {fileID: -4447229485686126010, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
     stalk: {fileID: 3520796673164473660, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
-    trot: {fileID: 0}
+    trot: {fileID: 8123587720533757873, guid: e8f1db1448f3a437eb9795d85b798511, type: 3}
     lunge: {fileID: 1157859757971152758, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
     death: {fileID: -6122348070669847900, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
     actionFrom: 0.2
