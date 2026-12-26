@@ -149,18 +149,33 @@ namespace DinoHunt.View
             else if (!alive) text = watching != null ? FallenPrompt(watching.Name, "the next teammate") : AnyMate() ? "" : "Your team is down\n<size=16><color=#C8CCC8>the round is played out quickly</color></size>";
             else if (_me.CarriedEgg != null)
             {
+                _broughtOne = true;
                 bool home = (_me.Position - Home).sqrMagnitude <= _points.DeliveryRadius * _points.DeliveryRadius;
                 text = home ? $"Handing the egg in   {Mathf.Max(0f, _sim.Config.deliverySeconds - _me.DeliveryTimer):0.0}" : "Take the egg home   <size=14><color=#C8CCC8>G to drop it</color></size>";
             }
             else if (_sim.EggInReach(_me) != null) text = "<b>E</b>   pick up the egg";
             else if (!_me.Weapon.IsReloading && _me.Weapon.RifleMag <= 6 && _me.Weapon.RifleReserve > 0) text = "<b>R</b>   reload";
+            else text = NextThingToDo();
             ShowPrompt(text, alive ? 215f : 60f); // clear of the gun, or of the one watched
         }
 
-        private bool AnyMate()
+        private bool _broughtOne; // has carried an egg, and so knows how
+
+        /// <summary>For somebody new: one thing at a time, in the first round only. Later only that time is running out.</summary>
+        private string NextThingToDo()
+        {
+            double now = _sim.Clock.Time;
+            if (_sim.IsRunning && _sim.TimeLimit - now < 15.0) return "Eggs still out when time is up go to the raptors";
+            if (_match.Round > 1 || now < 9.0 || _broughtOne) return ""; // the keys are on screen until then
+            if (Vector3.Distance(_me.Position, _points.Nest) < _points.NestRadius * 2.5f) return "Walk up to an egg and press <b>E</b>";
+            if (now < 17.0) return "The eggs are at the NEST marker. Raptors guard them";
+            return now < 25.0 && _sim.Order == SquadOrder.None && AnyMate(true) ? "Press <b>1</b> and a teammate stays with you" : "";
+        }
+
+        private bool AnyMate(bool other = false)
         {
             foreach (Agent a in _sim.Agents)
-                if (a.Team == _me.Team && a.IsAlive) return true;
+                if (a.Team == _me.Team && a.IsAlive && !(other && a == _me)) return true;
             return false;
         }
 

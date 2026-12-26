@@ -40,8 +40,16 @@ namespace DinoHunt.Core
         [Tooltip("The person is a soldier: how hard raptors bite them.")]
         public float biteAtPerson = 1f;
 
+        [Tooltip("The person is a soldier: how much of rivals is left in the first of several rounds, while they find their feet.")]
+        public float firstRound = 1f;
+
+        [Tooltip("The person is a soldier: rivals wait for a carrier only after this many seconds of a round.")]
+        public float ambushesAfter = 0f;
+
         [Tooltip("The person is a soldier: seconds in a round with five eggs, with the camps as far from the nest as on the fallen base. What is still out then stays with the raptors. 0: the match timer.")]
         public float clock = 0f;
+        [Tooltip("The same when the person is a raptor. Longer: this clock is on their side.")]
+        public float clockAsRaptor = 0f;
         [Tooltip("Seconds more for every egg above five, and less for every one below.")]
         public float clockPerEgg = 8f;
 
@@ -56,9 +64,9 @@ namespace DinoHunt.Core
         {
             switch (level)
             {
-                case AimLevel.Easy: return new ChallengeConfig { clock = 90f, rivals = 2.2f, atPerson = 0.35f, vests = 0.45f, biteAtPerson = 0.25f, padding = 0.83f, atPlayedRaptor = 0.3f };
-                case AimLevel.Hard: return new ChallengeConfig { clock = 75f, rivals = 3.4f, atPerson = 0.6f, vests = 0.3f, biteAtPerson = 0.4f, padding = 0.57f, atPlayedRaptor = 0.3f };
-                default: return new ChallengeConfig { clock = 75f, rivals = 2.2f, atPerson = 0.4f, vests = 0.4f, biteAtPerson = 0.3f, padding = 0.67f, atPlayedRaptor = 0.3f };
+                case AimLevel.Easy: return new ChallengeConfig { clock = 105f, rivals = 2.0f, firstRound = 0.6f, ambushesAfter = 45f, atPerson = 0.3f, vests = 0.45f, biteAtPerson = 0.2f, clockAsRaptor = 150f, padding = 0.83f, atPlayedRaptor = 0.3f };
+                case AimLevel.Hard: return new ChallengeConfig { clock = 75f, rivals = 3.4f, atPerson = 0.6f, vests = 0.3f, biteAtPerson = 0.4f, clockAsRaptor = 150f, padding = 0.57f, atPlayedRaptor = 0.3f };
+                default: return new ChallengeConfig { clock = 75f, rivals = 2.2f, atPerson = 0.4f, vests = 0.4f, biteAtPerson = 0.3f, clockAsRaptor = 150f, padding = 0.67f, atPlayedRaptor = 0.3f };
             }
         }
     }

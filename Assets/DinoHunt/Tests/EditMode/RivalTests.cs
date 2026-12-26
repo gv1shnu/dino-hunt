@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace DinoHunt.Tests
 {
-    /// <summary>The soldiers against a person's team, eggs that raptors bring back, and the clock of a soldier's round.</summary>
+    /// <summary>The soldiers against a person's team, eggs that raptors bring back, and the clock of a person's round.</summary>
     public sealed class RivalTests
     {
         private sealed class StraightPathfinder : IPathfinder
@@ -141,7 +141,19 @@ namespace DinoHunt.Tests
             Assert.AreEqual(75f, Field(2, Normal(5)).TimeLimit, 0.01f);
             Assert.Greater(Field(2, Normal(8)).TimeLimit, 75f);
             Assert.AreEqual(900f, Field(2, Normal(5), person: false).TimeLimit, 0.01f);
-            Assert.AreEqual(900f, Field(2, Normal(5), raptors: 2, playsRaptor: true).TimeLimit, 0.01f);
+            Assert.AreEqual(150f, Field(2, Normal(5), raptors: 2, playsRaptor: true).TimeLimit, 0.01f);
+        }
+
+        [Test]
+        public void APackmate_IsDrawnClearOfThePlayersEyes()
+        {
+            foreach (var at in new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 3f), new Vector3(-2f, 0f, -5f) })
+            {
+                Vector3 drawn = at + HitZones.PackmateAside(at, Vector3.forward, Vector3.zero);
+                Assert.GreaterOrEqual(Mathf.Abs(drawn.x), 3.39f);
+                Assert.AreEqual(at.z, drawn.z, 1e-3f); // sideways only
+            }
+            Assert.AreEqual(Vector3.zero, HitZones.PackmateAside(new Vector3(6f, 0f, 0f), Vector3.forward, Vector3.zero));
         }
 
         [Test]

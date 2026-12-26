@@ -102,6 +102,7 @@ namespace DinoHunt.Core
 
             MatchConfig config = Config.Clone();
             config.seed = SeedFor(Config.seed, Round);
+            if (Round == 1 && Rounds > 1) config.challenge.rivals *= config.challenge.firstRound;
             _round.Clear();
             var player = brain as PlayerBrain;
             JsonLine start = Head("round_start").Int("round", Round).Int("seed", (long)config.seed).Bool("camps_swapped", Swapped)

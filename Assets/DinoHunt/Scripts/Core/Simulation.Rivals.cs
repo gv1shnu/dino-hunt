@@ -88,7 +88,7 @@ namespace DinoHunt.Core
             wait = default;
             if (Clock.Time >= agent.AmbushUntil)
             {
-                if (Clock.Time - _carrierToldAt > 1.0 || d.Type == ActionType.Retreat || d.Type == ActionType.Escort) return false;
+                if (Clock.Time < Config.challenge.ambushesAfter || Clock.Time - _carrierToldAt > 1.0 || d.Type == ActionType.Retreat || d.Type == ActionType.Escort) return false;
                 int away = 0;
                 foreach (Agent mate in _agents)
                 {

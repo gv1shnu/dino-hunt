@@ -33,13 +33,15 @@ namespace DinoHunt.Core
             return chance >= 1f || shooter.Rng.NextFloat() < chance;
         }
 
-        /// <summary>Seconds this round lasts at most. Shorter for a soldier's round, or the raptors would hardly ever keep the eggs.</summary>
+        /// <summary>Seconds this round lasts at most. Shorter with a person in it: for a soldier, or the raptors would
+        /// hardly ever keep the eggs, and for a raptor, or a round drags on while the last soldiers keep away.</summary>
         public float TimeLimit
         {
             get
             {
-                if (_person == null || _person.PlaysRaptor || Config.challenge.clock <= 0f) return Config.matchTimerSeconds;
-                float clock = Mathf.Max(45f, Config.challenge.clock + (Config.eggCount - 5) * Config.challenge.clockPerEgg);
+                float five = _person == null ? 0f : _person.PlaysRaptor ? Config.challenge.clockAsRaptor : Config.challenge.clock;
+                if (five <= 0f) return Config.matchTimerSeconds;
+                float clock = Mathf.Max(45f, five + (Config.eggCount - 5) * Config.challenge.clockPerEgg);
                 float way = Vector3.Distance(_points.BlueBase, _points.Nest) + Vector3.Distance(_points.RedBase, _points.Nest);
                 clock *= Mathf.Max(0.5f, way / (2f * UsualWay));
                 return Mathf.Min(Config.matchTimerSeconds, clock);

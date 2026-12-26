@@ -92,6 +92,7 @@ namespace DinoHunt.View
         private MatchNarrator _narrator;
         private PersonView _player; // null = nobody plays, only AI
         private bool _playing;
+        private Vector3[] _raptorAside; // how far packmates are drawn from where they are, for whoever plays a raptor
         private Vector3[] _agentWas, _raptorWas; // positions one tick ago, to draw smoothly between ticks
 
         private void Awake()
@@ -247,6 +248,7 @@ namespace DinoHunt.View
             _nextReportTime = 0f;
             _agentWas = new Vector3[Simulation.Agents.Count];
             _raptorWas = new Vector3[Simulation.Raptors.Count];
+            _raptorAside = new Vector3[Simulation.Raptors.Count];
             RememberPlaces();
             Simulation.ShotFired += OnShotFired;
             _unitsRoot = new GameObject("Round " + _match.Round).transform;
@@ -493,7 +495,15 @@ namespace DinoHunt.View
 
                 // Face the direction of travel while walking a path around cover (sim Facing points
                 // at the prey, which would make the model slide sideways round corners).
-                Vector3 ground = OnGround(RaptorPlace(raptor, Vector3.Lerp(_raptorWas[i], raptor.Position, PersonView.Blend)));
+                Vector3 place = RaptorPlace(raptor, Vector3.Lerp(_raptorWas[i], raptor.Position, PersonView.Blend));
+                if (PlaysRaptor)
+                {
+                    Vector3 aside = _player != null && _player.Ready && _player.Alive && raptor != Simulation.PlayedRaptor
+                        ? HitZones.PackmateAside(place, view.forward, _player.Place) : Vector3.zero;
+                    _raptorAside[i] = Vector3.Lerp(_raptorAside[i], aside, 1f - Mathf.Exp(-16f * Time.deltaTime));
+                    place += _raptorAside[i];
+                }
+                Vector3 ground = OnGround(place);
                 Vector3 step = ground - view.position; step.y = 0f;
                 bool atPlayer = Simulation.Player != null && raptor.Committed && raptor.Target == Simulation.Player;
                 Vector3 look = step.sqrMagnitude > 1e-4f && !atPlayer ? step : raptor.Facing;

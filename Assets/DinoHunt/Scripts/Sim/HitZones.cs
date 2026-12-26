@@ -23,6 +23,23 @@ namespace DinoHunt.Sim
             return far >= RaptorStandoff || far < 1e-3f ? raptor : raptor + d * (RaptorStandoff / far - 1f);
         }
 
+        private const float PackmateLength = 5.5f, PackmateRoom = 3.4f; // half its length, and the room a raptor's eyes need beside it
+
+        /// <summary>How far aside a packmate is drawn, so that whoever plays a raptor never looks out from inside it.</summary>
+        public static Vector3 PackmateAside(Vector3 packmate, Vector3 facing, Vector3 player)
+        {
+            facing.y = 0f;
+            if (facing.sqrMagnitude < 1e-6f) return Vector3.zero;
+            facing.Normalize();
+            Vector3 to = player - packmate; to.y = 0f;
+            float along = Mathf.Clamp(Vector3.Dot(to, facing), -PackmateLength, PackmateLength);
+            Vector3 gap = facing * along - to; // from the eyes to the nearest part of the body
+            float far = gap.magnitude;
+            if (far >= PackmateRoom) return Vector3.zero;
+            Vector3 way = far > 0.05f ? gap / far : new Vector3(-facing.z, 0f, facing.x);
+            return way * (PackmateRoom - far);
+        }
+
         /// <summary>Zone the ray enters first within reach, and how far along it that is.</summary>
         public static HitZone Soldier(Vector3 from, Vector3 dir, Vector3 feet, Vector3 facing, ref float reach)
         {
