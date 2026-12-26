@@ -50,6 +50,9 @@ namespace DinoHunt.Core
 
         public static MatchSetup Default => new MatchSetup(DefaultCount, DefaultCount, DefaultCount);
 
+        /// <summary>The match that teaches the game: one round, small teams, few raptors and enough eggs for a slow start.</summary>
+        public static MatchSetup FirstMatch => new MatchSetup(3, 7, 3, 1, AimLevel.Easy);
+
         /// <summary>A copy of <paramref name="config"/> with these choices. The original is left alone.</summary>
         public MatchConfig ApplyTo(MatchConfig config, bool withPerson = false)
         {

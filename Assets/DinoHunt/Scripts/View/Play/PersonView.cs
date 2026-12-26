@@ -112,6 +112,9 @@ namespace DinoHunt.View
             _menuAfterBreak = false;
         }
 
+        /// <summary>This is the match that teaches the game.</summary>
+        public bool Teaches { protected get; set; }
+
         protected void BuildMenu(string help, string hint, Action onLeave)
         {
             Canvas canvas = MenuUi.CreateCanvas("PauseMenu");
@@ -120,6 +123,7 @@ namespace DinoHunt.View
             RectTransform panel = MenuUi.Box(canvas.transform, "Panel", MenuUi.Middle, Vector2.zero, new Vector2(460f, 300f), new Color(0.06f, 0.07f, 0.09f, 0.94f));
             MenuUi.Label(panel, "Help", new Vector2(0f, 72f), new Vector2(430f, 130f),
                 help, 16, Color.white);
+            MenuUi.Version(panel, new Vector2(1f, 0f), new Vector2(-12f, 6f));
             MenuUi.Button(panel, "Resume", MenuUi.Middle, new Vector2(0f, -32f), new Vector2(260f, 48f), "KEEP PLAYING", 18, () => Capture(true));
             MenuUi.Button(panel, "BackToSetupButton", MenuUi.Middle, new Vector2(0f, -98f), new Vector2(260f, 48f), "BACK TO SETUP", 18, () =>
             {
@@ -194,7 +198,7 @@ namespace DinoHunt.View
             if (!paused && (kb.escapeKey.wasPressedThisFrame || _captured && !locked)) { Capture(false); return; }
             if (!paused && !locked && mouse != null && mouse.leftButton.wasPressedThisFrame) Capture(true);
             _captured = locked && !_pauseMenu.activeSelf;
-            if (_hint.activeSelf && Time.timeSinceLevelLoad > 1f && _sim.Clock.Time > 9.0) _hint.SetActive(false);
+            if (_hint.activeSelf && (Teaches || Time.timeSinceLevelLoad > 1f && _sim.Clock.Time > 9.0)) _hint.SetActive(false);
             if (paused) return;
 
             _look = Vector2.zero;

@@ -20,7 +20,8 @@ namespace DinoHunt.View
         private MatchSetup _setup;
         private Action<MatchSetup> _onStart;
         private Action<MatchSetup> _onWalk;
-        private Action<MatchSetup, PlayerSide> _onPlay;
+        private Action<MatchSetup, PlayerSide, bool> _onPlay; // true: the match that teaches the game
+        private Text _playWords, _otherWords;
         private PlayerSide _side;
         private readonly Image[] _sides = new Image[3];
         private Text _keys;
@@ -29,7 +30,7 @@ namespace DinoHunt.View
         private Text _mapName;
         private Stepper _soldiers, _eggs, _raptors, _rounds, _aim;
 
-        public static MatchSetupScreen Show(MatchSetup initial, ArenaMap map, PlayerSide side, Action<MatchSetup, PlayerSide> onPlay, Action<MatchSetup> onStart,
+        public static MatchSetupScreen Show(MatchSetup initial, ArenaMap map, PlayerSide side, Action<MatchSetup, PlayerSide, bool> onPlay, Action<MatchSetup> onStart,
                                             Action<ArenaMap> onMap, Action<MatchSetup> onWalk)
         {
             var screen = MenuUi.CreateCanvas("MatchSetupScreen").gameObject.AddComponent<MatchSetupScreen>();
@@ -53,7 +54,8 @@ namespace DinoHunt.View
             _mapName = MenuUi.Label(panel, "MapName", new Vector2(0f, 272f), new Vector2(480f, 56f), "", 44, Color.white, style: FontStyle.Bold);
             MenuUi.Label(panel, "Subtitle", new Vector2(0f, 234f), new Vector2(480f, 24f),
                 "Most eggs wins a round: brought home, or kept by the raptors", 16, Muted);
-            Button play = MenuUi.Button(panel, "PlayButton", MenuUi.Middle, new Vector2(0f, 184f), new Vector2(440f, 58f), "PLAY", 26, Play, StartColor);
+            Button play = MenuUi.Button(panel, "PlayButton", MenuUi.Middle, new Vector2(0f, 184f), new Vector2(440f, 58f), "", 26, () => Play(!MatchSetupPrefs.Knows(_side)), StartColor);
+            _playWords = play.GetComponentInChildren<Text>();
             AddSide(panel, "BlueTeamButton", -149f, "BLUE TEAM", new Color(0.16f, 0.32f, 0.62f), PlayerSide.Blue);
             AddSide(panel, "RedTeamButton", 0f, "RED TEAM", new Color(0.60f, 0.20f, 0.18f), PlayerSide.Red);
             AddSide(panel, "RaptorsButton", 149f, "RAPTORS", new Color(0.33f, 0.40f, 0.14f), PlayerSide.Raptors);
@@ -65,8 +67,11 @@ namespace DinoHunt.View
             _aim = AddStepper(panel, -98f, "Difficulty", "your opponents only", step => With(aim: step));
 
             MenuUi.Button(panel, "MapButton", MenuUi.Middle, new Vector2(0f, -146f), new Vector2(440f, 34f), "Other map", 15, NextMap);
-            MenuUi.Button(panel, "WalkButton", MenuUi.Middle, new Vector2(-112f, -194f), new Vector2(216f, 42f), "WALK THE MAP", 16, WalkMap);
-            MenuUi.Button(panel, "StartButton", MenuUi.Middle, new Vector2(112f, -194f), new Vector2(216f, 42f), "WATCH AN AI MATCH", 16, StartMatch);
+            MenuUi.Button(panel, "WalkButton", MenuUi.Middle, new Vector2(0f, -194f), new Vector2(140f, 42f), "WALK THE MAP", 14, WalkMap);
+            MenuUi.Button(panel, "StartButton", MenuUi.Middle, new Vector2(150f, -194f), new Vector2(140f, 42f), "WATCH THE AI", 14, StartMatch);
+            _otherWords = MenuUi.Button(panel, "LearnButton", MenuUi.Middle, new Vector2(-150f, -194f), new Vector2(140f, 42f), "", 14, () => Play(MatchSetupPrefs.Knows(_side)))
+                .GetComponentInChildren<Text>();
+            MenuUi.Version(transform, new Vector2(1f, 0f), new Vector2(-16f, 10f));
             if (Application.platform != RuntimePlatform.WebGLPlayer) // a web page is closed by its tab
                 MenuUi.Button(transform, "QuitButton", new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(110f, 38f), "QUIT", 16, Application.Quit);
             _keys = MenuUi.Label(panel, "Keys", new Vector2(0f, -258f), new Vector2(480f, 66f),
@@ -112,6 +117,9 @@ namespace DinoHunt.View
             _mapName.text = _map == ArenaMap.FallenBase ? "FALLEN BASE" : "RANDOM ARENA";
             bool raptor = _side == PlayerSide.Raptors;
             if (raptor && _setup.Raptors == 0) _setup = With(raptors: 1); // the player's own
+            bool knows = MatchSetupPrefs.Knows(_side);
+            _playWords.text = knows ? "PLAY" : raptor ? "PLAY YOUR FIRST HUNT" : "PLAY YOUR FIRST MATCH";
+            _otherWords.text = knows ? "LEARN TO PLAY" : "SKIP THE LESSON";
             for (int i = 0; i < _sides.Length; i++) _sides[i].enabled = i == (int)_side;
             _keys.text = raptor
                 ? "WASD to run, C to stalk, Shift to charge, Space to leap\nLeft mouse button to bite, R to roar\nStop the eggs getting home."
@@ -130,10 +138,10 @@ namespace DinoHunt.View
             _onMap(_map);
         }
 
-        private void Play()
+        private void Play(bool learn)
         {
             Destroy(gameObject);
-            _onPlay(_setup, _side);
+            _onPlay(_setup, _side, learn);
         }
 
         private void WalkMap()

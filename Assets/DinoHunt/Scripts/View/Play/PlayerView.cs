@@ -56,6 +56,7 @@ namespace DinoHunt.View
             _sim.ShotFired += OnShotNearby;
             _sim.TookOver += OnTookOver;
 
+            if (Teaches) _hud.Lesson = _lesson = MakeLesson();
             TakeMouse();
             string team = _me.Team == Team.Blue ? "YOU ARE ON THE BLUE TEAM" : "YOU ARE ON THE RED TEAM";
             _hud.Announce(match.Round == 1 ? team : match.Round == match.Rounds ? "LAST ROUND" : "ROUND " + match.Round, Color.white, 4f);
@@ -72,7 +73,34 @@ namespace DinoHunt.View
             _watched = null;
             if (_hud != null) Destroy(_hud.gameObject);
             _hud = PlayerHud.Show(_camera, _match, _me, _narrator, _sounds);
+            _hud.Lesson = _lesson;
         }
+
+        private Lesson _lesson;
+        private bool _hitSomething;
+
+        private Lesson MakeLesson()
+        {
+            Vector3 start = _me.Position;
+            _hitSomething = false;
+            return new Lesson("An egg is home. The side with the most eggs when time is up wins\n<size=16><color=#C8CCC8>the rivals are coming for the rest. Go back for another one</color></size>")
+                .Add("Look with the mouse and run with <b>W A S D</b>", () => (_me.Position - start).magnitude > 12f)
+                .Add("Press <b>1</b> and your team stays with you", () => _sim.Order == SquadOrder.Follow)
+                .Add("Run to the NEST marker. The eggs are there", () => Vector3.Distance(_me.Position, _points.Nest) < 70f)
+                .Add("Raptors guard the eggs. Hold the <b>left mouse button</b> to shoot one", () => _hitSomething)
+                .Add("Walk up to an egg and press <b>E</b>", () => _me.CarriedEgg != null)
+                .Add("Pick up an egg again and take it home", BroughtHome);
+        }
+
+        private bool BroughtHome()
+        {
+            bool had = _carried != null;
+            Egg was = _carried;
+            _carried = _me.CarriedEgg;
+            return had && _carried == null && was.State == EggState.Delivered;
+        }
+
+        private Egg _carried;
 
         private void OnTookOver()
         {
@@ -113,6 +141,7 @@ namespace DinoHunt.View
 
         private void OnFired(PlayerShot shot)
         {
+            _hitSomething |= shot.Soldier != null || shot.Raptor != null;
             bool pistol = ReferenceEquals(shot.Weapon, _sim.Config.player.pistol);
             _arms.Fire();
             _sounds.Play(pistol ? Sound.Pistol : Sound.Rifle, 0.55f, UnityEngine.Random.Range(0.96f, 1.04f));

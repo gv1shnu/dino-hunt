@@ -15,6 +15,7 @@ namespace DinoHunt.Core
 
         private Decision AsRival(Agent agent, Decision d)
         {
+            if (StaysInCamp(agent, d)) return new Decision { Type = ActionType.Hold, Destination = agent.Position, Intent = "getting ready" };
             if (Leader == null || !Config.rivals.enabled || agent.Team == _personsTeam) return d;
             if (Config.radioEnabled && _world.NearestVisibleEnemyCarrier(agent, out _) != null) _carrierToldAt = Clock.Time;
             if (agent.CarriedEgg != null || d.Type == ActionType.FleeRaptor || d.Type == ActionType.HuntRaptor)
@@ -30,6 +31,14 @@ namespace DinoHunt.Core
                 return GoesRound(agent, d.TargetEnemy, out Decision round) ? round : d;
             }
             return Waits(agent, d, out Decision wait) ? wait : d;
+        }
+
+        private bool StaysInCamp(Agent agent, Decision d)
+        {
+            if (Clock.Time >= Config.challenge.rivalsSetOutAfter || !_personsTeam.HasValue || agent.Team == _personsTeam) return false;
+            if (d.TargetEnemy != null || d.Type == ActionType.FleeRaptor || d.Type == ActionType.HuntRaptor || agent.CarriedEgg != null) return false;
+            agent.Path.Clear(); agent.PathIndex = 0;
+            return true;
         }
 
         // ---- too many of them ----

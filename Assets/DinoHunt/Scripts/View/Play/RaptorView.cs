@@ -52,6 +52,7 @@ namespace DinoHunt.View
             _sim.ShotFired += OnShotNearby;
             _sim.TookOver += OnTookOver;
 
+            if (Teaches) _hud.Lesson = _lesson = MakeLesson();
             TakeMouse();
             _hud.Announce(match.Round == 1 ? "YOU ARE A RAPTOR. STOP THE EGGS GETTING HOME" : match.Round == match.Rounds ? "LAST ROUND" : "ROUND " + match.Round, Color.white, 5f);
         }
@@ -64,6 +65,22 @@ namespace DinoHunt.View
             _watched = null;
             if (_hud != null) Destroy(_hud.gameObject);
             _hud = RaptorHud.Show(_camera, _match, _me, _narrator, _sounds);
+            _hud.Lesson = _lesson;
+        }
+
+        private Lesson _lesson;
+        private bool _charged, _bit;
+
+        private Lesson MakeLesson()
+        {
+            Vector3 start = _me.Position;
+            _charged = _bit = false;
+            return new Lesson("")
+                .Add("Look with the mouse and run with <b>W A S D</b>", () => (_me.Position - start).magnitude > 12f)
+                .Add("Hold <b>C</b> to stalk. You are hard to see then", () => _me.Noticed < 1f)
+                .Add("Soldiers are coming for the eggs. Go and meet one", () => _sim.PreyAhead(_me) != null)
+                .Add("Look at a soldier and hold <b>Shift</b> to charge", () => _charged)
+                .Add("<b>Left mouse button</b> bites. <b>Space</b> leaps the last few metres", () => _bit);
         }
 
         private void OnTookOver()
@@ -109,6 +126,8 @@ namespace DinoHunt.View
 
         private void OnDid(RaptorMove move, Agent prey)
         {
+            _charged |= move == RaptorMove.Charge;
+            _bit |= move == RaptorMove.Bite || move == RaptorMove.Catch;
             switch (move)
             {
                 case RaptorMove.Leap:

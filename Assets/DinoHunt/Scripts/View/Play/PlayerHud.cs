@@ -142,8 +142,11 @@ namespace DinoHunt.View
 
         private Vector3 Home => _me.Team == Team.Blue ? _points.BlueBase : _points.RedBase;
 
+        private string _taught;
+
         private void ShowPrompt(bool alive, Agent watching)
         {
+            if (alive && Lesson != null) _taught = Lesson.Say(_sim.Clock.Time);
             string text = "";
             if (_narrator.MatchOver) text = ""; // the round is
             else if (!alive) text = watching != null ? FallenPrompt(watching.Name, "the next teammate") : AnyMate() ? "" : "Your team is down\n<size=16><color=#C8CCC8>the round is played out quickly</color></size>";
@@ -166,6 +169,7 @@ namespace DinoHunt.View
         {
             double now = _sim.Clock.Time;
             if (_sim.IsRunning && _sim.TimeLimit - now < 15.0) return "Eggs still out when time is up go to the raptors";
+            if (Lesson != null) return _taught;
             if (_match.Round > 1 || now < 9.0 || _broughtOne) return ""; // the keys are on screen until then
             if (Vector3.Distance(_me.Position, _points.Nest) < _points.NestRadius * 2.5f) return "Walk up to an egg and press <b>E</b>";
             if (now < 17.0) return "The eggs are at the NEST marker. Raptors guard them";

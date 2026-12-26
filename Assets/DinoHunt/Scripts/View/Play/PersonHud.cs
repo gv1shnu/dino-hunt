@@ -35,6 +35,9 @@ namespace DinoHunt.View
         private Vector3 _hurtPlace;
         private Texture2D _vignetteArt, _clawArt;
 
+        /// <summary>In a first match, what is being taught. It goes on when the person goes on as another one.</summary>
+        public Lesson Lesson;
+
         protected void Begin(Camera camera, Match match, MatchNarrator narrator, GameSounds sounds)
         {
             GetComponent<GraphicRaycaster>().enabled = false;

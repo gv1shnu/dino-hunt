@@ -117,7 +117,7 @@ namespace DinoHunt.View
                 WalkMap(MatchSetupPrefs.Load(), !Application.isEditor && Application.platform != RuntimePlatform.WebGLPlayer);
                 return;
             }
-            MatchSetupScreen.Show(MatchSetupPrefs.Load(), layout.map, MatchSetupPrefs.LoadSide(), (setup, side) => StartMatch(setup, side), setup => StartMatch(setup),
+            MatchSetupScreen.Show(MatchSetupPrefs.Load(), layout.map, MatchSetupPrefs.LoadSide(), (setup, side, learn) => StartMatch(setup, side, learn), setup => StartMatch(setup),
                 ChangeMap, setup => WalkMap(setup, true));
         }
 
@@ -192,7 +192,8 @@ namespace DinoHunt.View
         private const float RaptorModelLength = 23.4f;
 
         /// <param name="playAs">The side a person joins, or null for a match of AI only.</param>
-        private void StartMatch(MatchSetup setup, PlayerSide? playAs = null)
+        /// <param name="learn">Not the match set up, but the small one that teaches how to play.</param>
+        private void StartMatch(MatchSetup setup, PlayerSide? playAs = null, bool learn = false)
         {
             MatchSetupPrefs.Save(setup);
             _playing = playAs.HasValue;
@@ -201,7 +202,10 @@ namespace DinoHunt.View
                 MatchSetupPrefs.SaveSide(playAs.Value);
                 _points.EyeHeight = PersonEyes; // the random arena looks on from lower down
             }
-            config = setup.ApplyTo(config, _playing);
+            _learning = learn;
+            if (_playing && !learn) MatchSetupPrefs.SaveKnows(playAs.Value);
+            config = (learn ? MatchSetup.FirstMatch : setup).ApplyTo(config, _playing);
+            if (learn) config.challenge = ChallengeConfig.ForFirstMatch();
             _camera.HoldView(null);
 
             // Disk logging is a desktop/editor concern. On a WebGL build the Emscripten
@@ -217,7 +221,7 @@ namespace DinoHunt.View
 #endif
             _playAs = playAs;
             _match = new Match(config, _points, new NavMeshPathfinder(NavClearance * 2f, _navAgentType), new RaycastLineOfSight(),
-                _logSink, _snapshotSink, MatchReplay.Settings(config, layout, "navmesh"));
+                _logSink, _snapshotSink, MatchReplay.Settings(config, layout, "navmesh"), Application.version);
             if (soldierModel.HasModel || raptorModel.HasModel) EnsureModelLighting();
             _board = _camera.gameObject.AddComponent<ScoreboardOverlay>();
             _board.Init(_match, NameOf, playAs.HasValue ? playAs.Value.ToString().ToLowerInvariant() : null);
@@ -267,6 +271,7 @@ namespace DinoHunt.View
                         ? RaptorView.Begin(eyes, raptorModel, RaptorSize, place, ReloadScene)
                         : (PersonView)PlayerView.Begin(eyes, soldierModel, _playAs == PlayerSide.Blue, place, ReloadScene);
                     _player.BodyChanged += HideOwnBody;
+                    _player.Teaches = _learning;
                 }
                 _firstBody = brain.AgentId;
                 _player.Enter(_match, brain, _narrator);
@@ -282,6 +287,7 @@ namespace DinoHunt.View
         private ScoreboardOverlay _board;
         private int _bites, _kills, _firstBody = -1;
 
+        private bool _learning;
         private bool PlaysRaptor => _playAs == PlayerSide.Raptors;
 
         private void ClearRound()
@@ -304,6 +310,7 @@ namespace DinoHunt.View
             _bites += Simulation.PersonBites;
             _kills += Simulation.PersonKills;
             if (PlaysRaptor) _board.SetDeeds(RoundBreak.Deeds(_bites, _kills));
+            if (_learning) MatchSetupPrefs.SaveKnows(_playAs.Value);
             if (_match.Over) ShowEndMenu();
             else RoundBreak.Show(_match, result, NameOf, PlaysRaptor ? RoundBreak.Deeds(Simulation.PersonBites, Simulation.PersonKills) : null, StartRound);
         }

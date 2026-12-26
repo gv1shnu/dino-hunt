@@ -47,6 +47,17 @@ namespace DinoHunt.View
             PlayerPrefs.Save();
         }
 
+        /// <summary>Soldiers and raptors are each taught once, by a first match or by a real one.</summary>
+        public static bool Knows(PlayerSide side) => PlayerPrefs.GetInt(KnowsKey(side), 0) == 1;
+
+        public static void SaveKnows(PlayerSide side)
+        {
+            PlayerPrefs.SetInt(KnowsKey(side), 1);
+            PlayerPrefs.Save();
+        }
+
+        private static string KnowsKey(PlayerSide side) => side == PlayerSide.Raptors ? "DinoHunt.Knows.Raptor" : "DinoHunt.Knows.Soldier";
+
         public static MatchSetup Load()
         {
             MatchSetup d = MatchSetup.Default;

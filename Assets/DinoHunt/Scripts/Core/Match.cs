@@ -65,8 +65,9 @@ namespace DinoHunt.Core
         private double _played; // seconds in the rounds before this one
 
         /// <param name="settings">Everything needed to play the match again, for the log. See MatchReplay.</param>
+        /// <param name="version">Of the game, for the log: another version may play the same match differently.</param>
         public Match(MatchConfig config, ArenaPoints points, IPathfinder path, ILineOfSight los, IEventSink sink = null,
-                     IEventSink snapshots = null, string settings = "")
+                     IEventSink snapshots = null, string settings = "", string version = "")
         {
             Config = config;
             Rounds = config.rounds < 1 ? 1 : config.rounds;
@@ -76,7 +77,9 @@ namespace DinoHunt.Core
             _sink = sink ?? new NullEventSink();
             _snapshots = snapshots;
             _id = "m_" + config.seed;
-            _sink.Write(Head("match_open").Int("seed", (long)config.seed).Int("rounds", Rounds).Str("settings", settings).End());
+            JsonLine open = Head("match_open");
+            if (version.Length > 0) open.Str("version", version);
+            _sink.Write(open.Int("seed", (long)config.seed).Int("rounds", Rounds).Str("settings", settings).End());
         }
 
         private JsonLine Head(string type) => _j.Begin().Num("t", _played).Str("match", _id).Str("type", type);

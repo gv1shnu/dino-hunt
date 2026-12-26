@@ -111,6 +111,7 @@ namespace DinoHunt.View
 
         private void ShowPrompt(bool alive, Raptor watching)
         {
+            string taught = alive ? Lesson?.Say(_sim.Clock.Time) : null;
             string text = "";
             if (_narrator.MatchOver) text = "";
             else if (!alive) text = watching != null ? FallenPrompt(NameOf(watching), "the next raptor") : AnyLeft() ? "" : "The pack is down\n<size=16><color=#C8CCC8>the round is played out quickly</color></size>";
@@ -120,6 +121,7 @@ namespace DinoHunt.View
             else if (_sim.PreyInJaws) text = _me.AttackCooldown <= 0f ? "<b>Left mouse</b>   bite" : "";
             else if (_me.Noticed < 1f) text = "Stalking, hard to see";
             else if (!_me.Committed && _sim.PreyAhead(_me) != null) text = "<b>Shift</b>   charge   <size=14><color=#C8CCC8>they will hear it.  C to stalk closer</color></size>";
+            else if (Lesson != null && !Lesson.Finished) text = taught;
             else if (_quietFor > 1.5f && !Scented())
                 text = _sim.Clock.Time < 16.0 ? "Soldiers are on their way from both camps\n<size=16><color=#C8CCC8>find a place to wait for them. Hold C to stay hard to see</color></size>"
                     : NestHasEggs() ? "Nobody near\n<size=16><color=#C8CCC8>they will be back for the eggs. Wait where they must pass</color></size>"

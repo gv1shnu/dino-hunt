@@ -46,6 +46,9 @@ namespace DinoHunt.Core
         [Tooltip("The person is a soldier: rivals wait for a carrier only after this many seconds of a round.")]
         public float ambushesAfter = 0f;
 
+        [Tooltip("The person is a soldier: the other team stays in its camp for this many seconds of a round, unless somebody comes to it.")]
+        public float rivalsSetOutAfter = 0f;
+
         [Tooltip("The person is a soldier: seconds in a round with five eggs, with the camps as far from the nest as on the fallen base. What is still out then stays with the raptors. 0: the match timer.")]
         public float clock = 0f;
         [Tooltip("The same when the person is a raptor. Longer: this clock is on their side.")]
@@ -54,6 +57,13 @@ namespace DinoHunt.Core
         public float clockPerEgg = 8f;
 
         public ChallengeConfig Clone() => (ChallengeConfig)MemberwiseClone();
+
+        /// <summary>A person's very first match: time to try everything, and nobody who is hard to beat.</summary>
+        public static ChallengeConfig ForFirstMatch() => new ChallengeConfig
+        {
+            clock = 180f, clockAsRaptor = 180f, rivals = 1f, rivalsSetOutAfter = 45f, ambushesAfter = 1000f,
+            atPerson = 0.2f, vests = 0.6f, biteAtPerson = 0.12f, bites = 0.6f, atPack = 0.7f, atPlayedRaptor = 0.2f
+        };
 
         /// <summary>
         /// Measured with simulated players of average skill, who win about two thirds of their matches on Easy, a little over

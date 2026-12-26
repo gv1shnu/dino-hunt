@@ -82,6 +82,14 @@ namespace DinoHunt.View
             return button;
         }
 
+        /// <summary>The version of the game, small, in a corner.</summary>
+        public static void Version(Transform parent, Vector2 corner, Vector2 position)
+        {
+            Text t = Label(parent, "Version", Vector2.zero, new Vector2(120f, 20f), "v" + Application.version, 14, new Color(1f, 1f, 1f, 0.6f),
+                corner.x < 0.5f ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight);
+            Place(t.rectTransform, parent, corner, position, t.rectTransform.sizeDelta);
+        }
+
         public static readonly Vector2 Middle = new Vector2(0.5f, 0.5f);
         public static readonly Vector2 BottomMiddle = new Vector2(0.5f, 0f);
 
