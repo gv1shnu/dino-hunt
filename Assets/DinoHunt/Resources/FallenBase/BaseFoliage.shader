@@ -41,7 +41,6 @@ Shader "DinoHunt/BaseFoliage"
             return 0.72 + 0.5 * frac(sin(row * 12.99 + (card.x > 0 ? 4.1 : 0)) * 43.7) + 0.25 * t;
         }
 
-        // uv.y is the height of the point above its root, so a tuft can sink into the ground when far.
         float3 Sway(Attributes v)
         {
             float3 p = TransformObjectToWorld(v.positionOS.xyz);
@@ -51,8 +50,15 @@ Shader "DinoHunt/BaseFoliage"
             float2 push = float2(-0.25, -1) * (gust * 1.5 + beat * (0.4 + gust)); // the wind comes off the sea
             p.xz += push * swing;
             p.y -= dot(push, push) * swing * 0.22;
-            float d = distance(p.xz, _WorldSpaceCameraPos.xz);
-            p.y -= v.uv.y * smoothstep(_FadeStart, _FadeEnd, d);
+            return p;
+        }
+
+        // uv.y is the height of the point above its root, so a tuft can sink into the ground when far.
+        // Not for shadows: while they are drawn the camera position is the light's, not the player's.
+        float3 SwayAndSink(Attributes v)
+        {
+            float3 p = Sway(v);
+            p.y -= v.uv.y * smoothstep(_FadeStart, _FadeEnd, distance(p.xz, _WorldSpaceCameraPos.xz));
             return p;
         }
         ENDHLSL
@@ -66,6 +72,7 @@ Shader "DinoHunt/BaseFoliage"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct V { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 color : COLOR; float2 card : TEXCOORD2; };
@@ -73,7 +80,7 @@ Shader "DinoHunt/BaseFoliage"
             {
                 V o;
                 o.card = v.card;
-                o.positionWS = Sway(v);
+                o.positionWS = SwayAndSink(v);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
@@ -116,7 +123,7 @@ Shader "DinoHunt/BaseFoliage"
             #pragma vertex Vert
             #pragma fragment Frag
             struct C { float4 positionCS : SV_POSITION; float2 card : TEXCOORD0; };
-            C Vert(Attributes v) { C o; o.positionCS = TransformWorldToHClip(Sway(v)); o.card = v.card; return o; }
+            C Vert(Attributes v) { C o; o.positionCS = TransformWorldToHClip(SwayAndSink(v)); o.card = v.card; return o; }
             half Frag(C i) : SV_Target { CutLeaves(i.card, fwidth(i.card.y) * 7); return i.positionCS.z; }
             ENDHLSL
         }
@@ -129,7 +136,7 @@ Shader "DinoHunt/BaseFoliage"
             #pragma vertex Vert
             #pragma fragment Frag
             struct C { float4 positionCS : SV_POSITION; float2 card : TEXCOORD0; };
-            C Vert(Attributes v) { C o; o.positionCS = TransformWorldToHClip(Sway(v)); o.card = v.card; return o; }
+            C Vert(Attributes v) { C o; o.positionCS = TransformWorldToHClip(SwayAndSink(v)); o.card = v.card; return o; }
             half4 Frag(C i) : SV_Target { CutLeaves(i.card, fwidth(i.card.y) * 7); return half4(0, 1, 0, 0); } // up, so blades do not darken each other
             ENDHLSL
         }

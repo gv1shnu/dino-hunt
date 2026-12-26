@@ -13,8 +13,9 @@ namespace DinoHunt.View
     /// </summary>
     public sealed class BaseLook : MonoBehaviour
     {
-        /// <summary>The PC quality level. The web build runs on the lower one and gets fewer extras.</summary>
-        public static bool High => QualitySettings.GetQualityLevel() > 0;
+        /// <summary>The PC quality level. The web build runs on the lower one and gets fewer extras. By name:
+        /// a build leaves out the levels its platform does not use, so there the numbers are not the editor's.</summary>
+        public static bool High => QualitySettings.names[QualitySettings.GetQualityLevel()] == "PC";
 
         private const float SunHeight = 17f; // degrees over the horizon
         private static readonly Color Glow = new Color(1.05f, 0.47f, 0.17f), Haze = new Color(0.088f, 0.099f, 0.112f);

@@ -133,7 +133,7 @@ namespace DinoHunt.View
 
         private static void Grass(Transform parent, List<ArenaBox> boxes, bool high)
         {
-            float reach = high ? 150f : 84f; // units
+            float reach = high ? 260f : 84f; // units
             var random = new System.Random(77);
             float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
 
@@ -179,7 +179,7 @@ namespace DinoHunt.View
             Material m = BaseMaterials.Make("FallenBase/BaseFoliage");
             m.SetFloat("_FadeStart", reach * 0.75f);
             m.SetFloat("_FadeEnd", reach);
-            leaves.Finish("Grass", parent, m, ShadowCastingMode.Off, reach + 24f);
+            leaves.Finish("Grass", parent, m, high ? ShadowCastingMode.On : ShadowCastingMode.Off, reach + 24f);
         }
 
         /// <summary>How high grass stands at a spot, metres. 0 = none.</summary>
