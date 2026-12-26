@@ -94,6 +94,7 @@ Shader "DinoHunt/BaseSurface"
                 float3 p = i.place * 0.5; // metres
                 float3 a = abs(i.faces);
                 float2 plane = a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy;
+                plane *= lerp(1, 6, _Carried); // a finer grain for things in the hand
                 float2 uv = i.uvSurface.xy;
                 int kind = (int)round(i.uvSurface.z);
                 half smoothness = i.uvSurface.w, metallic = 0;
@@ -169,7 +170,7 @@ Shader "DinoHunt/BaseSurface"
                 float far = saturate(1 - distance(i.positionWS, _WorldSpaceCameraPos) / 110.0);
                 n = Bump(n, i.positionWS * 0.5, height, far);
                 half4 s1 = SAMPLE_TEXTURE2D(_SlopeTex, sampler_SlopeTex, plane * 0.31 + 0.37), s2 = SAMPLE_TEXTURE2D(_SlopeTex, sampler_SlopeTex, plane * 1.7);
-                float2 slope = ((s1.rg - 0.5) * 1.1 + (s2.ba - 0.5) * 0.9) * rough * lerp(0.25, 1, far);
+                float2 slope = ((s1.rg - 0.5) * 1.1 + (s2.ba - 0.5) * 0.9) * rough * lerp(0.25, 1, far) * lerp(1, 0.3, _Carried);
                 float3 lift = a.y > a.x && a.y > a.z ? float3(slope.x, 0, slope.y) : a.x > a.z ? float3(0, slope.y, slope.x) : float3(slope, 0);
                 n = normalize(n - lift);
 
