@@ -137,7 +137,7 @@
     <div id="unity-container">
       <canvas id="unity-canvas" width={{{ WIDTH }}} height={{{ HEIGHT }}} tabindex="-1"></canvas>
       <div id="unity-loading-bar">
-        <div id="unity-logo">{{{ PRODUCT_NAME }}}</div>
+        <div id="unity-logo">{{{ PRODUCT_NAME }}} v{{{ PRODUCT_VERSION }}}</div>
         <div id="unity-progress-bar-empty">
           <div id="unity-progress-bar-full"></div>
         </div>
@@ -145,7 +145,7 @@
       <div id="unity-warning"></div>
       <div id="downloads" hidden>
         <button title="Close" aria-label="Close">&times;</button>
-        <p>Better graphics in the desktop version:</p>
+        <p>Version {{{ PRODUCT_VERSION }}}. Better graphics on the desktop:</p>
         <div data-file="downloads/DinoHunt-Mac.zip" hidden>
           <a href="downloads/DinoHunt-Mac.zip" download>Download for Mac<span></span></a>
           <small>If macOS blocks it: System Settings &gt; Privacy &amp; Security &gt; Open Anyway.</small>
