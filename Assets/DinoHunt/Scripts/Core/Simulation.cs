@@ -71,6 +71,13 @@ namespace DinoHunt.Core
         private bool _snapshotHeaderWritten;
         private bool _ended;
 
+        /// <summary>
+        /// Someone (soldier or raptor) died this tick, so the wipe rules need checking once the tick's
+        /// damage is all in. Checking after each death instead named a winner halfway through a double
+        /// kill: the last two soldiers shot each other and whoever was processed first lost.
+        /// </summary>
+        private bool _deathThisTick;
+
         public IReadOnlyList<Agent> Agents => _agents;
         public IReadOnlyList<Egg> Eggs => _eggs;
         public IReadOnlyList<Raptor> Raptors => _raptors;
@@ -138,6 +145,12 @@ namespace DinoHunt.Core
 
             for (int i = 0; i < _raptors.Count; i++)
                 StepRaptor(_raptors[i]);
+
+            if (_deathThisTick)
+            {
+                _deathThisTick = false;
+                CheckTeamWipe();
+            }
 
             if (_snapshotSink != null && Config.logStateSnapshots && Clock.Tick % Config.snapshotIntervalTicks == 0)
                 WriteSnapshots();
@@ -452,8 +465,8 @@ namespace DinoHunt.Core
                 if (attacker.IsAlive && Config.radioEnabled && Config.calloutKill)
                     Say(attacker, "raptor_down", target.Position);
                 // Raptors are a finite, no-respawn resource (director decision): clearing them can
-                // make an already-eliminated team's opponents win, so re-check the wipe now.
-                CheckTeamWipe();
+                // make an already-eliminated team's opponents win, so re-check the wipe this tick.
+                _deathThisTick = true;
             }
         }
 
@@ -480,7 +493,7 @@ namespace DinoHunt.Core
                 if (attacker != null && attacker.IsAlive && Config.radioEnabled && Config.calloutKill)
                     Say(attacker, "enemy_down", target.Position);
 
-                CheckTeamWipe();
+                _deathThisTick = true;
             }
         }
 
@@ -945,6 +958,15 @@ namespace DinoHunt.Core
                 Vector3 target = agent.Path[agent.PathIndex];
                 Vector3 to = target - agent.Position;
                 float dist = to.magnitude;
+
+                // A corner on the way counts as passed once within body spacing of it. Demanding the exact
+                // point froze whole teams: teammates sharing a corner push each other off it forever.
+                bool lastCorner = agent.PathIndex == agent.Path.Count - 1;
+                if (!lastCorner && dist <= Config.agentSeparation)
+                {
+                    agent.PathIndex++;
+                    continue;
+                }
 
                 if (dist <= budget)
                 {

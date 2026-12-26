@@ -77,9 +77,11 @@ namespace DinoHunt.Tests
             MatchRunner.Run(new MatchConfig
             {
                 seed = 3, matchTimerSeconds = 200f, radioEnabled = true,
-                calloutEgg = false, calloutCarrier = false
+                calloutEgg = false, calloutCarrier = false, calloutRaptor = false,
+                calloutReloading = false, calloutKill = false
             }, Layout(), captureSink: sink);
 
+            Assert.Greater(sink.Count("radio_callout"), 0, "the enabled part of the vocabulary should still be spoken");
             foreach (var line in sink.Lines)
             {
                 if (JsonRead.Type(line) != "radio_callout") continue;

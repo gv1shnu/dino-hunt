@@ -8,13 +8,17 @@ using DinoHunt.Sim;
 using Unity.AI.Navigation;
 using UnityEngine.AI;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace DinoHunt.View
 {
     /// <summary>
     /// Entry point for a played (rendered) match. Configures the fixed timestep, builds the
-    /// greybox, bakes the NavMesh, spawns the agent views (art models, or capsules as fallback), and drives the Simulation from
-    /// FixedUpdate. Each rendered frame it copies sim state onto the view transforms.
+    /// greybox, bakes the NavMesh, and shows the match setup screen over the arena. Once the player
+    /// presses Start it spawns the agent views (art models, or capsules as fallback) and drives the
+    /// Simulation from FixedUpdate. Each rendered frame it copies sim state onto the view transforms.
+    /// Going back to setup reloads the scene, so every match starts from a clean slate.
     ///
     /// Deliberately thin: it hosts and visualizes the Simulation but contains no game logic,
     /// so the exact same Simulation can be driven headless in batch mode without this class.
@@ -23,6 +27,9 @@ namespace DinoHunt.View
     {
         [SerializeField] private MatchConfig config = new MatchConfig();
         [SerializeField] private ArenaLayout layout = new ArenaLayout();
+
+        [Tooltip("Replay config.seed every match instead of rolling a fresh one. Turn on to reproduce a match from its log.")]
+        [SerializeField] private bool useConfigSeed;
 
         [Tooltip("Uniform scale of the agent capsules. Bumped up so agents read from the top-down camera; purely cosmetic.")]
         [SerializeField] private float agentVisualScale = 7.5f;
@@ -53,7 +60,13 @@ namespace DinoHunt.View
 
         private float _nextReportTime;
 
+        /// <summary>Null until the player starts the match from the setup screen.</summary>
         public Simulation Simulation { get; private set; }
+
+        private ArenaPoints _points;
+        private int _navAgentType;
+        private SpectatorCamera _camera;
+        private bool _endMenuShown;
 
         private readonly List<Transform> _agentViews = new List<Transform>();
         private readonly List<Transform> _agentGuns = new List<Transform>();
@@ -74,13 +87,31 @@ namespace DinoHunt.View
             Time.fixedDeltaTime = config.fixedDeltaTime;
             Application.runInBackground = true;
 
+            // Rolled before the arena is built, because the arena and the simulation must share it. Each
+            // match reloads the scene, so this runs once per match.
+            if (!useConfigSeed) config.seed = MatchSeed.FromTime(DateTime.UtcNow.Ticks);
+
             var arena = new ArenaBuilder(layout);
             arena.Build(config.seed);
-            int navAgentType = BakeNavMesh(arena.Root);
+            _navAgentType = BakeNavMesh(arena.Root);
 
             // Use the RESOLVED layout — procedural variation may have changed the arena for this seed,
             // and the waypoints must match the geometry that was actually built.
-            var points = ArenaGeometry.MakePoints(arena.ResolvedLayout);
+            _points = ArenaGeometry.MakePoints(arena.ResolvedLayout);
+
+            _camera = GetOrCreateCamera();
+            _camera.Frame(arena.NestCenter, arena.HalfX, arena.HalfZ);
+            // Off until the match starts, so clicking the setup screen doesn't drag the view. Added
+            // now because the web page messages it as soon as the cursor enters the canvas.
+            _camera.gameObject.AddComponent<FreeCameraController>().enabled = false;
+
+            MatchSetupScreen.Show(MatchSetupPrefs.Load(), StartMatch);
+        }
+
+        private void StartMatch(MatchSetup setup)
+        {
+            MatchSetupPrefs.Save(setup);
+            config = setup.ApplyTo(config);
 
             // Disk logging is a desktop/editor concern. On a WebGL build the Emscripten
             // filesystem is in-memory and never synced back to the browser, so a per-event
@@ -93,33 +124,31 @@ namespace DinoHunt.View
             _logSink = CreateLogSink(config.seed, "jsonl");
             _snapshotSink = config.logStateSnapshots ? CreateLogSink(config.seed, "snapshots.csv") : null;
 #endif
-            _narrator = new MatchNarrator();
+            _narrator = new MatchNarrator(config.raptorCount > 0);
             var eventSink = new MultiSink(_logSink, _narrator); // file log + live radio/commentary
-            Simulation = new Simulation(config, points, new NavMeshPathfinder(navClearance * 2f, navAgentType), new RaycastLineOfSight(), eventSink, _snapshotSink);
+            Simulation = new Simulation(config, _points, new NavMeshPathfinder(navClearance * 2f, _navAgentType), new RaycastLineOfSight(), eventSink, _snapshotSink);
             Simulation.ShotFired += OnShotFired;
             if (soldierModel.HasModel || raptorModel.HasModel) EnsureModelLighting();
             SpawnAgentViews();
             SpawnEggViews();
             SpawnRaptorViews();
 
-            var camera = GetOrCreateCamera();
-            camera.Frame(arena.NestCenter, arena.HalfX, arena.HalfZ);
-            camera.gameObject.AddComponent<FreeCameraController>();
+            _camera.GetComponent<FreeCameraController>().enabled = true;
 
-            var overlay = camera.gameObject.AddComponent<IntentOverlay>();
-            overlay.Init(camera.GetComponent<Camera>(), Simulation.Agents, Simulation.Raptors);
+            var overlay = _camera.gameObject.AddComponent<IntentOverlay>();
+            overlay.Init(_camera.GetComponent<Camera>(), Simulation.Agents, Simulation.Raptors);
 
-            var chatter = camera.gameObject.AddComponent<ChatterOverlay>();
+            var chatter = _camera.gameObject.AddComponent<ChatterOverlay>();
             chatter.Init(_narrator);
 
-            var scoreboard = camera.gameObject.AddComponent<ScoreboardOverlay>();
+            var scoreboard = _camera.gameObject.AddComponent<ScoreboardOverlay>();
             scoreboard.Init(_narrator);
 
             Simulation.Start();
 
             Debug.Log($"[DinoHunt] Match started. seed={config.seed} dt={config.fixedDeltaTime:F5} " +
                       $"teamSize={config.teamSize} agents={Simulation.Agents.Count} " +
-                      $"eggs={config.eggCount} timer={config.matchTimerSeconds}s");
+                      $"eggs={config.eggCount} raptors={config.raptorCount} timer={config.matchTimerSeconds}s");
             if (_logSink != null)
                 Debug.Log($"[DinoHunt] Event log: {_logSink.Path}");
             if (_snapshotSink != null)
@@ -128,11 +157,13 @@ namespace DinoHunt.View
 
         private void FixedUpdate()
         {
-            Simulation.Step();
+            Simulation?.Step();
         }
 
         private void Update()
         {
+            if (Simulation == null) return; // still on the setup screen
+
             var agents = Simulation.Agents;
             for (int i = 0; i < agents.Count; i++)
             {
@@ -169,6 +200,18 @@ namespace DinoHunt.View
             SyncEggViews();
             SyncRaptorViews();
             UpdateCommentaryReport();
+
+            if (!Simulation.IsRunning && !_endMenuShown) ShowEndMenu();
+        }
+
+        /// <summary>The button under the scoreboard that leads back to the setup screen.</summary>
+        private void ShowEndMenu()
+        {
+            _endMenuShown = true;
+            Canvas canvas = MenuUi.CreateCanvas("EndMenu");
+            Button back = MenuUi.Button(canvas.transform, "BackToSetupButton", MenuUi.BottomMiddle, new Vector2(0f, 24f),
+                new Vector2(240f, 46f), "BACK TO SETUP", 18, () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(back.gameObject);
         }
 
         /// <summary>
@@ -263,6 +306,7 @@ namespace DinoHunt.View
             if (Simulation != null) Simulation.ShotFired -= OnShotFired;
             _logSink?.Dispose();
             _snapshotSink?.Dispose();
+            NavMesh.RemoveSettings(_navAgentType); // each scene load creates its own
         }
 
         private JsonlFileSink CreateLogSink(ulong seed, string extension)

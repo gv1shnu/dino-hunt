@@ -100,6 +100,45 @@ namespace DinoHunt.Tests
             }
         }
 
+        /// <summary>Everyone's route bends round the same corner, as it does when a team walks past a building.</summary>
+        private sealed class SharedCornerPathfinder : IPathfinder
+        {
+            public bool TryFindPath(Vector3 start, Vector3 end, List<Vector3> cornersOut)
+            {
+                cornersOut.Clear();
+                cornersOut.Add(start);
+                cornersOut.Add(new Vector3(0f, 0f, 30f));
+                cornersOut.Add(end);
+                return true;
+            }
+        }
+
+        private sealed class WalkTo : IAgentBrain
+        {
+            public Vector3 Goal;
+            public Decision Decide(Agent agent, WorldView world) => new Decision { Type = ActionType.Hold, Destination = Goal, Intent = "walking" };
+        }
+
+        [Test]
+        public void ATeamSharingACorner_DoesNotJamOnIt()
+        {
+            var goal = new Vector3(300f, 0f, 0f);
+            var config = new MatchConfig { raptorCount = 0, eggCount = 0, seed = 1, teamSize = 5 };
+            var sim = new Simulation(config, Points(), new SharedCornerPathfinder(), new NeverSee(), brain: new WalkTo { Goal = goal });
+            sim.Start();
+            // Remember who got there: this pathfinder sends anyone standing at the goal round again.
+            var arrived = new HashSet<int>();
+            for (int i = 0; i < 60 * 60; i++)
+            {
+                sim.Step();
+                foreach (var a in sim.Agents)
+                    if ((a.Position - goal).magnitude < 5f) arrived.Add(a.Id);
+            }
+
+            foreach (var a in sim.Agents)
+                Assert.IsTrue(arrived.Contains(a.Id), $"{a.Team} {a.Id} never arrived, now at {a.Position}");
+        }
+
         private static int CountTeam(Simulation sim, Team team)
         {
             int n = 0;

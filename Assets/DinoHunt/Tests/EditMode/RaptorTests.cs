@@ -78,9 +78,10 @@ namespace DinoHunt.Tests
         [Test]
         public void RaptorKillOfCarrier_ReturnsEggToNest_NoDrop()
         {
-            // raptorSpeed 6 lets the runner reach the nest and grab before the raptor catches the
-            // slower carrier on the way out.
-            var sim = Sim(new MatchConfig { seed = 1, teamSize = 1, raptorCount = 1, raptorSpeed = 6f, eggCount = 5 }, new Vector3(-30f, 0f, 0f), out var sink);
+            // A slow raptor lets the runner reach the nest and grab. It is sped up once the egg is
+            // taken, because at the default speeds a carrier runs exactly as fast as a raptor and gets
+            // home untouched. What is under test is the kill, not the chase.
+            var sim = Sim(new MatchConfig { seed = 1, teamSize = 1, raptorCount = 1, raptorSpeed = 6f, eggCount = 5 }, new Vector3(-60f, 0f, 0f), out var sink);
             sim.Start();
 
             var blue = sim.Agents[0];
@@ -88,6 +89,8 @@ namespace DinoHunt.Tests
             for (int i = 0; i < 1200 && carried == null; i++) { sim.Step(); if (blue.CarriedEgg != null) carried = blue.CarriedEgg; }
             Assert.IsNotNull(carried, "the runner should grab an egg before the raptor catches it");
 
+            sim.Config.raptorSpeed = 20f;
+            sim.Config.clawDamage = 100f;
             for (int i = 0; i < 2000 && blue.IsAlive; i++) sim.Step();
             Assert.IsFalse(blue.IsAlive, "the raptor should kill the carrier");
             Assert.AreEqual(EggState.InNest, carried.State, "a raptor kill drags the egg back to the nest");
