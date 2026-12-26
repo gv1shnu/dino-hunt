@@ -13,7 +13,7 @@ company, so the first start needs one more step:
 - Mac: open it once, then System Settings > Privacy & Security > Open Anyway.
 - Windows: More info > Run anyway.
 
-<!-- YOUTUBE LINK GOES HERE: replace this line with  **[Watch the trailer](https://youtu.be/...)**  -->
+**[Watch the v0.1 demo](https://youtu.be/brlU8Y6j_qY)**
 
 ## The game
 
@@ -51,6 +51,35 @@ company, so the first start needs one more step:
 | Space or right button | Leap |
 | R | Roar |
 | Esc | Pause |
+
+## To do
+
+Update this list in every pull request, so it always says where the work stands.
+
+**Now: v0.1, getting it out**
+
+- [x] Fallen base level, first person, play as Blue, Red or a raptor
+- [x] Better graphics and downloads for Mac and Windows
+- [ ] Web, Windows and Mac builds pass on GitHub
+- [ ] New version live on the website, downloads checked
+- [ ] Demo video public
+- [ ] Try the Windows version on a real Windows PC
+
+**Next: v0.2, easier to get into**
+
+- [ ] A first match that teaches the game
+- [ ] A trot for the raptor, so its feet don't slide
+- [ ] Less foot sliding on the soldiers
+- [ ] Version number in the game's menus and logs, and a changelog
+- [ ] New demo video with the version on screen
+
+**Later**
+
+- [ ] Balance the random arena, which is much harder than the fallen base
+- [ ] Reasons to come back: progress, unlocks, more maps
+- [ ] Redo the raptor and soldier textures before the game earns money, because one tool used for them is licensed for non-commercial use only
+- [ ] Sign the Mac and Windows versions, so they open without a warning
+- [ ] Multiplayer, once single player is good
 
 ## Working on it
 
