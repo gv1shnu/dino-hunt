@@ -67,6 +67,8 @@ namespace DinoHunt.View
             MenuUi.Button(panel, "MapButton", MenuUi.Middle, new Vector2(0f, -146f), new Vector2(440f, 34f), "Other map", 15, NextMap);
             MenuUi.Button(panel, "WalkButton", MenuUi.Middle, new Vector2(-112f, -194f), new Vector2(216f, 42f), "WALK THE MAP", 16, WalkMap);
             MenuUi.Button(panel, "StartButton", MenuUi.Middle, new Vector2(112f, -194f), new Vector2(216f, 42f), "WATCH AN AI MATCH", 16, StartMatch);
+            if (Application.platform != RuntimePlatform.WebGLPlayer) // a web page is closed by its tab
+                MenuUi.Button(transform, "QuitButton", new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(110f, 38f), "QUIT", 16, Application.Quit);
             _keys = MenuUi.Label(panel, "Keys", new Vector2(0f, -258f), new Vector2(480f, 66f),
                 "", 15, Muted);
             EventSystem.current.SetSelectedGameObject(play.gameObject); // Enter starts straight away
