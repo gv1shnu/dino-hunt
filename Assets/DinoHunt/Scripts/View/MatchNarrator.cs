@@ -126,6 +126,17 @@ namespace DinoHunt.View
                         case "raptor_down":
                             Radio(actor, actor + ": raptor down!");
                             break;
+                        case "raptor_behind": Radio(actor, actor + ": raptor behind you!"); break;
+                        case "raptor_left": Radio(actor, actor + ": raptor, on your left!"); break;
+                        case "raptor_right": Radio(actor, actor + ": raptor, on your right!"); break;
+                        case "rival_behind": Radio(actor, actor + ": soldier behind you!"); break;
+                        case "rival_left": Radio(actor, actor + ": soldier on your left!"); break;
+                        case "rival_right": Radio(actor, actor + ": soldier on your right!"); break;
+                        case "will_follow": Radio(actor, actor + ": right behind you."); break;
+                        case "will_hold": Radio(actor, actor + ": holding here."); break;
+                        case "will_get_egg": Radio(actor, actor + ": going for an egg."); break;
+                        case "will_go_on": Radio(actor, actor + ": on our own, then."); break;
+                        case "cannot_get_egg": Radio(actor, actor + ": no egg that we know of."); break;
                     }
                     break;
                 }
@@ -134,7 +145,7 @@ namespace DinoHunt.View
                 {
                     string target = Field(line, "target");
                     _lastRaptorChatterAt = _writeCount;
-                    Radio(target, "raptor's locked onto " + target + "!");
+                    Say(Commentary, "A raptor has picked out " + target + "."); // the team learns it only when somebody sees it
                     break;
                 }
                 case "raptor_screech":

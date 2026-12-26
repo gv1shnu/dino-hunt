@@ -123,6 +123,8 @@ namespace DinoHunt.View
                     _words.Append('\n');
                 }
             }
+            if (_me.IsAlive && _sim.Order != SquadOrder.None)
+                _words.Append("<color=#FFD159>").Append(_sim.Order == SquadOrder.Follow ? "following you" : _sim.Order == SquadOrder.Hold ? "holding their ground" : "getting an egg").Append("</color>\n");
             Put(_squad, _words);
         }
 

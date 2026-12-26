@@ -65,6 +65,8 @@ namespace DinoHunt.Core
             _command = command;
             bool Pressed(PlayerKeys key) => command.Has(key) && !before.Has(key);
 
+            HearOrders(agent, command, before);
+
             float dt = Config.fixedDeltaTime;
             Quaternion heading = Quaternion.Euler(0f, command.Yaw * 0.01f, 0f);
             agent.Facing = heading * Vector3.forward;

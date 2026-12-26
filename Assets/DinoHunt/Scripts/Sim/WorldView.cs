@@ -127,8 +127,9 @@ namespace DinoHunt.Sim
             return _now - sawAt[index] <= SightMemorySeconds;
         }
 
-        private bool KnowsAgent(Agent self, int i) => Knows(self, Agents[i].Position, ref self.SawAgentAt, i, Agents.Count);
-        private bool KnowsRaptor(Agent self, int i) => Knows(self, Raptors[i].Position, ref self.SawRaptorAt, i, Raptors.Count, Raptors[i].Noticed);
+        /// <summary>By their place in the match's lists: seen now, or a moment ago.</summary>
+        public bool KnowsAgent(Agent self, int i) => Knows(self, Agents[i].Position, ref self.SawAgentAt, i, Agents.Count);
+        public bool KnowsRaptor(Agent self, int i) => Knows(self, Raptors[i].Position, ref self.SawRaptorAt, i, Raptors.Count, Raptors[i].Noticed);
 
         public Vector3 OwnBase(Agent a) => a.Team == Team.Blue ? Points.BlueBase : Points.RedBase;
 

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace DinoHunt.Sim
 {
     [Flags]
-    public enum PlayerKeys { None = 0, Fire = 1, Reload = 2, Use = 4, Drop = 8, Quiet = 16, Charge = 32, Leap = 64, Roar = 128, Next = 256, TakeOver = 512 }
+    public enum PlayerKeys { None = 0, Fire = 1, Reload = 2, Use = 4, Drop = 8, Quiet = 16, Charge = 32, Leap = 64, Roar = 128, Next = 256, TakeOver = 512, Follow = 1024, HoldHere = 2048, GetEgg = 4096 }
 
     /// <summary>
     /// What a person does during one tick. Whole numbers only, so the line written to the log is exactly what

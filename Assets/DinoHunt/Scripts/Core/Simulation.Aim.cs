@@ -85,6 +85,7 @@ namespace DinoHunt.Core
 
         private bool GoesCarefully(Agent agent) =>
             Config.carefulRadius > 0f && agent.CarriedEgg == null
+            && !(agent.WithPerson && Leader != null && Leader.Pace > 0.6f) // keeps up with whoever runs
             && agent.Doing != ActionType.FleeRaptor && agent.Doing != ActionType.Retreat
             && (agent.Position - _points.Nest).magnitude < Config.carefulRadius;
     }

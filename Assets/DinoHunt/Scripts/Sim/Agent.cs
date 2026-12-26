@@ -71,6 +71,9 @@ namespace DinoHunt.Sim
         /// <summary>What it is doing now, as of its last decision. A brain leans towards carrying on with it.</summary>
         public ActionType Doing;
 
+        /// <summary>It goes where the person of its team goes, now and as of the last tick. See Simulation.Squad.cs.</summary>
+        public bool WithPerson, WasWithPerson;
+
         /// <summary>A raptor came close and has not been shaken off yet. It takes more distance to calm down than to take fright.</summary>
         public bool WaryOfRaptor;
 

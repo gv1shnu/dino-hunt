@@ -137,6 +137,7 @@ namespace DinoHunt.Core
             int asked = _person != null ? _person.Asked : 0;
             _world.BeginTick(Clock.Time);
             MeasurePace();
+            StepSquad();
 
             // Alternate the stepping order every tick.
             //
@@ -272,7 +273,7 @@ namespace DinoHunt.Core
             agent.Weapon.Tick(Config.fixedDeltaTime);
             UpdatePerceptionCallouts(agent);
 
-            Decision d = _brain.Decide(agent, _world);
+            Decision d = AsTeammate(agent, _brain.Decide(agent, _world));
             SetIntent(agent, d.Intent);
             agent.Doing = d.Type;
             if (d.Type == ActionType.Retreat) agent.RetreatedFor += Config.fixedDeltaTime;

@@ -39,8 +39,8 @@ namespace DinoHunt.View
             var view = camera.gameObject.AddComponent<PlayerView>();
             view.TakeCamera(camera, 68f, raptorPlace);
             view._arms = PlayerArms.Attach(camera.transform, soldier, blue);
-            view.BuildMenu("WASD to run, Shift to walk and aim steadily\nLeft mouse button to shoot, R to reload\nE to pick up an egg, G to drop it\nEsc for this menu. The match waits.",
-                "WASD run   |   Shift walk   |   mouse aim and shoot   |   R reload   |   E egg   |   G drop   |   Esc menu", onLeave);
+            view.BuildMenu("WASD to run, Shift to walk and aim steadily\nLeft mouse button to shoot, R to reload\nE to pick up an egg, G to drop it\n1 follow me, 2 hold here, 3 get an egg: again to let them go on\nEsc for this menu. The match waits.",
+                "WASD run   |   Shift walk   |   mouse aim and shoot   |   R reload   |   E egg   |   G drop   |   1 follow   2 hold   3 get an egg   |   Esc menu", onLeave);
             return view;
         }
 
@@ -167,6 +167,9 @@ namespace DinoHunt.View
             if (kb.rKey.wasPressedThisFrame) _pressed |= PlayerKeys.Reload;
             if (kb.eKey.wasPressedThisFrame) _pressed |= PlayerKeys.Use;
             if (kb.gKey.wasPressedThisFrame) _pressed |= PlayerKeys.Drop;
+            if (kb.digit1Key.wasPressedThisFrame) _pressed |= PlayerKeys.Follow;
+            if (kb.digit2Key.wasPressedThisFrame) _pressed |= PlayerKeys.HoldHere;
+            if (kb.digit3Key.wasPressedThisFrame) _pressed |= PlayerKeys.GetEgg;
         }
 
         protected override void Show(float dt)
