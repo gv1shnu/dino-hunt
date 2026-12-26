@@ -2,7 +2,9 @@
     "name": "DinoHunt.Editor",
     "rootNamespace": "DinoHunt.Editor",
     "references": [
-        "DinoHunt.Runtime"
+        "DinoHunt.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

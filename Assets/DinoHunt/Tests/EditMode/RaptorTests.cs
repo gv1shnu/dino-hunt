@@ -52,14 +52,14 @@ namespace DinoHunt.Tests
         }
 
         [Test]
-        public void Raptor_AggrosAndScreeches_WhenAgentNearsNest()
+        public void LoneRaptor_NoticesAnAgentNearTheNest_AndScreechesWhenItCharges()
         {
             var sim = Sim(new MatchConfig { seed = 1, teamSize = 1, raptorCount = 1, eggCount = 0 }, new Vector3(-30f, 0f, 0f), out var sink);
             sim.Start();
-            for (int i = 0; i < 400 && sink.Count("raptor_aggro") == 0; i++) sim.Step();
+            for (int i = 0; i < 1500 && sink.Count("raptor_screech") == 0 && sim.IsRunning; i++) sim.Step();
 
             Assert.GreaterOrEqual(sink.Count("raptor_aggro"), 1, "the raptor should wake as an agent approaches the nest");
-            Assert.GreaterOrEqual(sink.Count("raptor_screech"), 1, "waking should screech");
+            Assert.GreaterOrEqual(sink.Count("raptor_screech"), 1, "nobody is charged in silence");
         }
 
         [Test]
@@ -80,8 +80,9 @@ namespace DinoHunt.Tests
         {
             // A slow raptor lets the runner reach the nest and grab. It is sped up once the egg is
             // taken, because at the default speeds a carrier runs exactly as fast as a raptor and gets
-            // home untouched. What is under test is the kill, not the chase.
-            var sim = Sim(new MatchConfig { seed = 1, teamSize = 1, raptorCount = 1, raptorSpeed = 6f, eggCount = 5 }, new Vector3(-60f, 0f, 0f), out var sink);
+            // home untouched. The stalk is kept short for the same reason: what is under test is the
+            // kill, not the hunt.
+            var sim = Sim(new MatchConfig { seed = 1, teamSize = 1, raptorCount = 1, raptorSpeed = 6f, packCommitDelay = 2f, packCommitJitter = 0f, eggCount = 5 }, new Vector3(-60f, 0f, 0f), out var sink);
             sim.Start();
 
             var blue = sim.Agents[0];

@@ -91,18 +91,70 @@
         transition: opacity 0.15s ease;
       }
       #unity-fullscreen-button:hover { opacity: 1; }
+      /* The desktop versions, top-right: beside the setup screen and out of the way in a match. */
+      #downloads {
+        position: absolute;
+        right: 12px;
+        top: 12px;
+        width: 236px;
+        padding: 12px;
+        border-radius: 8px;
+        background: rgba(10, 14, 16, 0.78);
+        font-size: 12px;
+        line-height: 1.4;
+      }
+      #downloads[hidden], #downloads div[hidden] { display: none; }
+      #downloads p { margin: 0 0 8px; opacity: 0.85; padding-right: 20px; }
+      #downloads a {
+        display: block;
+        margin-top: 8px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: #3f7f4f;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      #downloads a:hover, #downloads a:focus { background: #4d9860; }
+      #downloads a span { float: right; font-weight: 400; opacity: 0.85; }
+      #downloads small { display: block; margin-top: 4px; opacity: 0.75; }
+      #downloads button {
+        position: absolute;
+        right: 6px;
+        top: 6px;
+        width: 24px;
+        height: 24px;
+        border: none;
+        background: none;
+        color: inherit;
+        font-size: 16px;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
     <div id="unity-container">
       <canvas id="unity-canvas" width={{{ WIDTH }}} height={{{ HEIGHT }}} tabindex="-1"></canvas>
       <div id="unity-loading-bar">
-        <div id="unity-logo">{{{ PRODUCT_NAME }}}</div>
+        <div id="unity-logo">{{{ PRODUCT_NAME }}} v{{{ PRODUCT_VERSION }}}</div>
         <div id="unity-progress-bar-empty">
           <div id="unity-progress-bar-full"></div>
         </div>
       </div>
       <div id="unity-warning"></div>
+      <div id="downloads" hidden>
+        <button title="Close" aria-label="Close">&times;</button>
+        <p>Version {{{ PRODUCT_VERSION }}}. Better graphics on the desktop:</p>
+        <div data-file="downloads/DinoHunt-Mac.zip" hidden>
+          <a href="downloads/DinoHunt-Mac.zip" download>Download for Mac<span></span></a>
+          <small>If macOS blocks it: System Settings &gt; Privacy &amp; Security &gt; Open Anyway.</small>
+        </div>
+        <div data-file="downloads/DinoHunt-Windows.zip" hidden>
+          <a href="downloads/DinoHunt-Windows.zip" download>Download for Windows<span></span></a>
+          <small>If Windows blocks it: More info &gt; Run anyway.</small>
+        </div>
+      </div>
       <button id="unity-fullscreen-button" title="Fullscreen">⛶</button>
     </div>
     <script>
@@ -123,6 +175,32 @@
         else if (type === "warning") warningBanner.style.background = "rgba(120, 90, 20, 0.85)";
       }
 
+      // Each download shows only if its file is really there, and all of them hide during play:
+      // while the game holds the mouse, or, where a browser refuses that, once somebody walks.
+      var downloads = document.querySelector("#downloads"), closed = false, walking = false, found = 0;
+      var showDownloads = () => { downloads.hidden = closed || walking || !found || !!document.pointerLockElement; };
+      downloads.querySelectorAll("[data-file]").forEach((item) =>
+        fetch(item.dataset.file, { method: "HEAD" }).then((answer) => {
+          if (!answer.ok || /text\/html/.test(answer.headers.get("Content-Type") || "")) return;
+          var size = Number(answer.headers.get("Content-Length"));
+          if (size) item.querySelector("span").textContent = Math.round(size / 1e6) + " MB";
+          item.hidden = false;
+          found++;
+          showDownloads();
+        }).catch(() => {}));
+      downloads.querySelector("button").onclick = () => { closed = true; showDownloads(); canvas.focus(); };
+      document.addEventListener("pointerlockchange", () => { walking = false; showDownloads(); });
+      window.addEventListener("keydown", (e) => { if (/^Key[WASD]$/.test(e.code)) { walking = true; showDownloads(); } }, true);
+
+      // A hidden tab makes no sound. The game itself hardly runs while hidden, so the page sees to it.
+      var sounds = [];
+      ["AudioContext", "webkitAudioContext"].forEach((name) => {
+        var Real = window[name];
+        if (Real) window[name] = class extends Real { constructor(...a) { super(...a); sounds.push(this); } };
+      });
+      document.addEventListener("visibilitychange", () =>
+        sounds.forEach((s) => (document.hidden ? s.suspend() : s.resume()).catch(() => {})));
+
       var buildUrl = "Build";
       var loaderUrl = buildUrl + "/{{{ LOADER_FILENAME }}}";
       var config = {
@@ -140,6 +218,9 @@
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
         showBanner: unityShowBanner,
+        // Browsers may refuse the mouse, for instance on a click right after Esc. The next click gets
+        // it; without this, Unity would stop the game with an error box.
+        errorHandler: (message) => /pointer ?lock|exited the lock/i.test(message),
         // Render at the device's pixel density but cap it: a full-window canvas at 3x on a
         // phone/retina display is a heavy GPU cost for a greybox spectator sim, and 2x is
         // already crisp. Keeps the frame rate up without a visible quality loss.

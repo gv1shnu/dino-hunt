@@ -1,33 +1,45 @@
-# Builds the WebGL player on every push to master and publishes it to GitHub Pages
-# at https://www.vishnugandarapu.in/dino-hunt/ (the account's custom Pages domain).
+# Builds the game for the web, Windows and macOS.
+#   - On a pull request to master: the three builds only, to see that they still work.
+#   - On every push to master: also publishes the web version to GitHub Pages at
+#     https://www.vishnugandarapu.in/dino-hunt/ (the account's custom Pages domain), with the two
+#     desktop versions beside it as downloads. If a desktop build fails, the web version still goes
+#     live, and the page leaves out the button for the missing file.
 #
 # One-time setup:
 #   - Repo Settings -> Pages -> Source: "GitHub Actions".
 #   - Repo secrets UNITY_EMAIL, UNITY_PASSWORD (Unity Personal account; activated per run).
 #
-# The build relies on the WebGL "Decompression Fallback" player setting (already enabled):
+# The web build relies on the WebGL "Decompression Fallback" player setting (already enabled):
 # Pages can't send Content-Encoding headers for the Brotli files, so the loader decompresses them itself.
-name: Deploy WebGL to GitHub Pages
+name: Build and deploy
 
 on:
   push:
+    branches: [master]
+    paths-ignore: ['**.md', 'docs/**'] # text only: nothing to rebuild
+  pull_request:
     branches: [master]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Never run two deploys at once; a newer push supersedes an in-flight one.
+# Never run two deploys at once; a newer push supersedes an in-flight one. A pull request only replaces itself.
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && format('pull-{0}', github.event.number) || 'pages' }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build WebGL
+    name: Build ${{ matrix.target }}
     runs-on: ubuntu-latest
+    # The first build of a platform starts from scratch and takes about 50 minutes; later ones reuse its Library.
+    # The limit stops one that hangs from running for six hours.
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [WebGL, StandaloneWindows64, StandaloneOSX]
     steps:
       # The Unity editor image is several GB; reclaim runner disk space first.
       - name: Free disk space
@@ -42,14 +54,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Models and textures live in Git LFS. GitHub counts every LFS download against a monthly allowance,
+      # so they are kept between runs and only new or changed files are fetched.
+      - name: List LFS files
+        run: git lfs ls-files --long | cut -d ' ' -f1 | sort > .git/lfs-files
+
+      - name: Cache LFS files
+        uses: actions/cache@v6
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.git/lfs-files') }}
+          restore-keys: |
+            lfs-
+
+      - name: Fetch LFS files
+        run: git lfs pull
+
       # Caching Library/ turns a full asset reimport (the slowest part) into an incremental one.
       - name: Cache Library
         uses: actions/cache@v6
         with:
           path: Library
-          key: Library-WebGL-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          key: Library-${{ matrix.target }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
           restore-keys: |
-            Library-WebGL-
+            Library-${{ matrix.target }}-
 
       # Personal license activated through the Unity account. A Personal .ulf is bound to the
       # machine that created it, so passing UNITY_LICENSE fails on every fresh runner.
@@ -59,25 +87,115 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          targetPlatform: WebGL
+          targetPlatform: ${{ matrix.target }}
           buildName: DinoHunt
           versioning: None
           # Pinned: resolving "latest" calls the GitHub API unauthenticated and can hit a 403 rate limit.
           cliVersion: v0.1.72
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+      # A tar keeps the Mac app's file permissions, which an artifact on its own would lose.
+      - name: Pack
+        run: |
+          sudo chown -R "$USER" build
+          cd "build/${{ matrix.target }}"
+          rm -rf ./*DoNotShip ./*BackUpThisFolder*
+          mkdir -p "$RUNNER_TEMP/out"
+          case "${{ matrix.target }}" in
+            WebGL) tar -cf "$RUNNER_TEMP/out/web.tar" -C DinoHunt . ;;
+            StandaloneOSX) tar -cf "$RUNNER_TEMP/out/mac.tar" DinoHunt.app ;;
+            StandaloneWindows64)
+              mkdir DinoHunt
+              find . -mindepth 1 -maxdepth 1 ! -name DinoHunt -exec mv {} DinoHunt/ \;
+              zip -qr9 "$RUNNER_TEMP/out/DinoHunt-Windows.zip" DinoHunt ;;
+          esac
+          ls -l "$RUNNER_TEMP/out"
+
+      - name: Keep for the deploy
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
         with:
-          path: build/WebGL/DinoHunt
+          name: ${{ matrix.target }}
+          path: ${{ runner.temp }}/out/*
+          retention-days: 1
+
+  # Apple silicon refuses an app without a signature. This one is made on the spot and names nobody, so
+  # macOS still asks before the first start. Mac runners cost ten times as much: only this short step is there.
+  sign-mac:
+    name: Sign the Mac app
+    needs: build
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the app
+        uses: actions/download-artifact@v8
+        with:
+          name: StandaloneOSX
+
+      - name: Sign and zip
+        run: |
+          tar -xf mac.tar
+          lipo -archs DinoHunt.app/Contents/MacOS/DinoHunt # both kinds of Mac: x86_64 arm64
+          codesign --force --deep --sign - DinoHunt.app
+          codesign --verify --deep --strict DinoHunt.app
+          ditto -c -k --keepParent DinoHunt.app DinoHunt-Mac.zip
+          ls -l DinoHunt-Mac.zip
+
+      - name: Keep for the deploy
+        uses: actions/upload-artifact@v7
+        with:
+          name: Mac
+          path: DinoHunt-Mac.zip
+          retention-days: 1
 
   deploy:
     name: Deploy to Pages
-    needs: build
+    needs: [build, sign-mac]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # No web version, no deploy: this step fails and the site stays as it was.
+      - name: Get the web version
+        uses: actions/download-artifact@v8
+        with:
+          name: WebGL
+
+      - name: Get the Windows version
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: StandaloneWindows64
+          path: downloads
+
+      - name: Get the Mac version
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: Mac
+          path: downloads
+
+      - name: Put the site together
+        run: |
+          mkdir -p site/downloads
+          tar -xf web.tar -C site
+          if [ -d downloads ]; then cp downloads/*.zip site/downloads/ || true; fi
+          ls -l site site/downloads
+          size=$(du -sm site | cut -f1)
+          echo "The site is $size MB"
+          test "$size" -lt 950 # Pages allows 1 GB
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5

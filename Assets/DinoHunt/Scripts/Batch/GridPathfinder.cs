@@ -18,7 +18,7 @@ namespace DinoHunt.Batch
     /// are internally consistent and reproducible, which is what research requires; they are not
     /// claimed to be step-for-step identical to a rendered match.
     /// </summary>
-    public sealed class GridPathfinder : IPathfinder
+    public sealed class GridPathfinder : IPathfinder, IGroundCheck
     {
         private readonly float _cell;
         private readonly float _originX, _originZ;
@@ -30,37 +30,81 @@ namespace DinoHunt.Batch
         private readonly int[] _cameFrom;
         private readonly int[] _stamp;
         private int _currentStamp;
+        private readonly int[] _closed;
+        private readonly int[] _region; // connected walkable area each open cell belongs to
         private readonly MinHeap _open;
 
-        public GridPathfinder(IReadOnlyList<ArenaBox> boxes, ArenaLayout layout, float cellSize = 12f, float agentRadius = 2f)
+        public GridPathfinder(IReadOnlyList<ArenaBox> boxes, ArenaLayout layout, float cellSize = 0f, float agentRadius = 0f)
         {
+            // 0 = what the map calls for: open ground or doors and trenches.
+            if (cellSize <= 0f) cellSize = ArenaGeometry.GridCell(layout);
+            if (agentRadius <= 0f) agentRadius = ArenaGeometry.Clearance(layout);
             _cell = cellSize;
-            float halfX = ArenaGeometry.HalfX(layout) + cellSize * 2f;
-            float halfZ = ArenaGeometry.HalfZ(layout) + cellSize * 2f;
-            _originX = -halfX;
-            _originZ = -halfZ;
-            _w = Mathf.CeilToInt(halfX * 2f / cellSize) + 1;
-            _h = Mathf.CeilToInt(halfZ * 2f / cellSize) + 1;
+            // The walkable ground is the square ArenaBuilder lays, wider than the field itself: units can
+            // go round the outside. A whole number of cells either side of the centre line mirrors the
+            // grid exactly like the arena, so neither team gets the better rounding.
+            int half = Mathf.FloorToInt((ArenaGeometry.Extent(layout) + ArenaGeometry.GroundMargin - agentRadius) / cellSize);
+            _originX = _originZ = -half * cellSize;
+            _w = _h = half * 2 + 1;
 
             _blocked = new bool[_w * _h];
             _g = new float[_w * _h];
             _cameFrom = new int[_w * _h];
             _stamp = new int[_w * _h];
+            _closed = new int[_w * _h];
+            _region = new int[_w * _h];
             _open = new MinHeap(1024);
 
-            // Inflate obstacles by the agent radius so paths don't scrape corners.
+            // Block the cells whose centre is within the agent radius of an obstacle: the clearance the
+            // game's NavMesh uses. Rounding outwards instead, on coarser cells, closed real gaps, and with
+            // no route left units walked straight through the walls. A point rounds to a centre at most
+            // half a cell away, so keep agentRadius above that or a route can graze a block.
             for (int i = 0; i < boxes.Count; i++)
             {
+                if (boxes[i].IsOverhead) continue; // a door frame's top: walk under it
                 Vector3 mn = boxes[i].Min, mx = boxes[i].Max;
-                int x0 = ClampX(Mathf.FloorToInt((mn.x - agentRadius - _originX) / _cell));
-                int x1 = ClampX(Mathf.CeilToInt((mx.x + agentRadius - _originX) / _cell));
-                int z0 = ClampZ(Mathf.FloorToInt((mn.z - agentRadius - _originZ) / _cell));
-                int z1 = ClampZ(Mathf.CeilToInt((mx.z + agentRadius - _originZ) / _cell));
+                int x0 = ClampX(Mathf.CeilToInt((mn.x - agentRadius - _originX) / _cell));
+                int x1 = ClampX(Mathf.FloorToInt((mx.x + agentRadius - _originX) / _cell));
+                int z0 = ClampZ(Mathf.CeilToInt((mn.z - agentRadius - _originZ) / _cell));
+                int z1 = ClampZ(Mathf.FloorToInt((mx.z + agentRadius - _originZ) / _cell));
 
                 for (int z = z0; z <= z1; z++)
                     for (int x = x0; x <= x1; x++)
-                        _blocked[z * _w + x] = true;
+                        if (boxes[i].Yaw == 0f || boxes[i].DistanceXZ(CellCenter(z * _w + x)) <= agentRadius)
+                            _blocked[z * _w + x] = true;
             }
+            LabelRegions();
+        }
+
+        /// <summary>
+        /// Number every connected walkable area once. A goal in a pocket the unit cannot enter is then
+        /// spotted immediately, instead of by flooding the whole map on every repath.
+        /// </summary>
+        private void LabelRegions()
+        {
+            var queue = new Queue<int>();
+            int label = 0;
+            for (int i = 0; i < _blocked.Length; i++)
+            {
+                if (_blocked[i] || _region[i] != 0) continue;
+                _region[i] = ++label;
+                queue.Enqueue(i);
+                while (queue.Count > 0)
+                {
+                    int cur = queue.Dequeue(), x = cur % _w, z = cur / _w;
+                    if (x > 0) Join(cur - 1, label, queue);
+                    if (x < _w - 1) Join(cur + 1, label, queue);
+                    if (z > 0) Join(cur - _w, label, queue);
+                    if (z < _h - 1) Join(cur + _w, label, queue);
+                }
+            }
+        }
+
+        private void Join(int cell, int label, Queue<int> queue)
+        {
+            if (_blocked[cell] || _region[cell] != 0) return;
+            _region[cell] = label;
+            queue.Enqueue(cell);
         }
 
         private int ClampX(int x) => x < 0 ? 0 : (x >= _w ? _w - 1 : x);
@@ -87,20 +131,17 @@ namespace DinoHunt.Batch
             }
 
             int startIdx = NearestFree(CellZ(start.z) * _w + CellX(start.x));
-            int goalIdx = NearestFree(CellZ(end.z) * _w + CellX(end.x));
-            if (startIdx < 0 || goalIdx < 0)
+            int goalIdx = startIdx < 0 ? -1 : NearestFree(CellZ(end.z) * _w + CellX(end.x), _region[startIdx]);
+            if (startIdx < 0 || goalIdx < 0 || !Search(startIdx, goalIdx))
             {
-                cornersOut.Add(start);
-                cornersOut.Add(end); // no route: fall back to a straight line rather than freezing
+                cornersOut.Add(start); // nowhere to go: stay put rather than walk through the walls
                 return true;
             }
 
-            if (!Search(startIdx, goalIdx))
-            {
-                cornersOut.Add(start);
-                cornersOut.Add(end);
-                return true;
-            }
+            // A goal in a pocket that cannot be walked into: go as near as possible and stop there, as a
+            // NavMesh does. Carrying on to the goal itself would mean a straight line through a block.
+            int endIdx = NearestFree(CellZ(end.z) * _w + CellX(end.x));
+            if (_region[endIdx] != _region[startIdx]) end = CellCenter(goalIdx);
 
             // Walk the parent chain back, then reverse into world space.
             var raw = new List<Vector3>(32) { end };
@@ -127,11 +168,13 @@ namespace DinoHunt.Batch
             _cameFrom[startIdx] = startIdx;
             _open.Push(startIdx, Heuristic(startIdx, goalIdx));
 
-            int guard = _w * _h;
-            while (_open.Count > 0 && guard-- > 0)
+            while (_open.Count > 0)
             {
                 int cur = _open.Pop();
                 if (cur == goalIdx) return true;
+
+                if (_closed[cur] == _currentStamp) continue; // a stale, longer entry
+                _closed[cur] = _currentStamp;
 
                 int cx = cur % _w, cz = cur / _w;
                 float gCur = _g[cur];
@@ -173,10 +216,13 @@ namespace DinoHunt.Batch
             return max - min + 1.41421356f * min; // octile
         }
 
-        /// <summary>Spiral out to the closest open cell — spawn points can sit inside inflated geometry.</summary>
-        private int NearestFree(int idx)
+        /// <summary>
+        /// Spiral out to the closest open cell — spawn points can sit inside inflated geometry. Pass a
+        /// region to only accept cells that can be walked to from there.
+        /// </summary>
+        private int NearestFree(int idx, int region = 0)
         {
-            if (!_blocked[idx]) return idx;
+            if (Usable(idx, region)) return idx;
             int cx = idx % _w, cz = idx / _w;
             for (int r = 1; r < 24; r++)
             {
@@ -188,12 +234,14 @@ namespace DinoHunt.Batch
                         int nx = cx + dx, nz = cz + dz;
                         if (nx < 0 || nx >= _w || nz < 0 || nz >= _h) continue;
                         int n = nz * _w + nx;
-                        if (!_blocked[n]) return n;
+                        if (Usable(n, region)) return n;
                     }
                 }
             }
             return -1;
         }
+
+        private bool Usable(int idx, int region) => !_blocked[idx] && (region == 0 || _region[idx] == region);
 
         /// <summary>Drop intermediate corners the agent can simply walk past — turns stair-steps into clean legs.</summary>
         private void StringPull(List<Vector3> raw, List<Vector3> outCorners)
@@ -208,6 +256,8 @@ namespace DinoHunt.Batch
             }
             outCorners.Add(raw[raw.Count - 1]);
         }
+
+        public bool IsClear(Vector3 from, Vector3 to) => Walkable(from, to);
 
         /// <summary>Sample the straight line between two points against the occupancy grid.</summary>
         private bool Walkable(Vector3 a, Vector3 b)
@@ -284,8 +334,9 @@ namespace DinoHunt.Batch
 
             private void Swap(int a, int b)
             {
-                (_items[a], _items[b]) = (_items[b], _items[a]);
-                (_keys[a], _keys[b]) = (_keys[b], _keys[a]);
+                // Plain temporaries: Mono's mcs miscompiles tuple swaps of array elements, which loses entries.
+                int item = _items[a]; _items[a] = _items[b]; _items[b] = item;
+                float key = _keys[a]; _keys[a] = _keys[b]; _keys[b] = key;
             }
         }
     }

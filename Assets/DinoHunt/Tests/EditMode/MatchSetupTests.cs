@@ -70,7 +70,7 @@ namespace DinoHunt.Tests
         [Test]
         public void Prefs_RememberTheLastChoice_AndRepairBadValues()
         {
-            string[] keys = { MatchSetupPrefs.SoldiersKey, MatchSetupPrefs.EggsKey, MatchSetupPrefs.RaptorsKey };
+            string[] keys = { MatchSetupPrefs.SoldiersKey, MatchSetupPrefs.EggsKey, MatchSetupPrefs.RaptorsKey, MatchSetupPrefs.RoundsKey, MatchSetupPrefs.AimKey };
             var saved = new Dictionary<string, int>(); // the developer's own last choice, put back below
             foreach (string k in keys)
                 if (PlayerPrefs.HasKey(k)) saved[k] = PlayerPrefs.GetInt(k);
@@ -78,9 +78,9 @@ namespace DinoHunt.Tests
             try
             {
                 foreach (string k in keys) PlayerPrefs.DeleteKey(k);
-                Assert.AreEqual(MatchSetup.Default, MatchSetupPrefs.Load(), "nothing saved yet");
+                Assert.AreEqual(new MatchSetup(5, 5, 5, 3, AimLevel.Easy), MatchSetupPrefs.Load(), "nothing saved yet: a first match is an easy one");
 
-                var choice = new MatchSetup(3, 7, 0);
+                var choice = new MatchSetup(3, 7, 0, 5, AimLevel.Hard);
                 MatchSetupPrefs.Save(choice);
                 Assert.AreEqual(choice, MatchSetupPrefs.Load());
 
@@ -117,7 +117,7 @@ namespace DinoHunt.Tests
             foreach (Egg e in sim.Eggs)
                 Assert.LessOrEqual((e.Position - points.Nest).magnitude, points.NestRadius, $"egg {e.Id}");
             foreach (Raptor r in sim.Raptors)
-                Assert.LessOrEqual((r.Position - points.Nest).magnitude, points.NestRadius + 0.01f, $"raptor {r.Id}");
+                Assert.IsTrue(System.Array.Exists(points.RaptorHides, h => h.Position == r.Position), $"raptor {r.Id} waits in a lair");
         }
 
         [TestCaseSource(nameof(Counts))]

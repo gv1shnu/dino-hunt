@@ -13,6 +13,12 @@ namespace DinoHunt.Sim
         bool CanSee(Vector3 from, Vector3 to);
     }
 
+    /// <summary>How far a bullet flies before a wall stops it. Asked only for shots a person aims.</summary>
+    public interface IShotWalls
+    {
+        float FreeDistance(Vector3 from, Vector3 direction, float range);
+    }
+
     /// <summary>Default fallback: everything is visible. Used when no LOS is supplied.</summary>
     public sealed class AlwaysVisibleLineOfSight : ILineOfSight
     {

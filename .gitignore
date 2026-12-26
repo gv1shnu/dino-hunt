@@ -62,3 +62,18 @@ Desktop.ini
 
 # Local scratch / temp build artifacts
 scratch-compile/
+
+# Large sources and leftovers stay on the machine that made them
+*.blend
+*.blend1
+*.zip
+*.bak
+*.bundle
+[Pp]ictures/
+[Ss]creenshots/
+[Bb]ackup/
+[Bb]ackups/
+[Ss]cans/
+
+# Original scans and the tools that work on them
+/ArtSource/

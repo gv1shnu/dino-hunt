@@ -25,6 +25,11 @@ namespace DinoHunt.Core
         {
             var c = (MatchConfig)MemberwiseClone();
             c.personality = personality?.Clone();
+            c.aim = aim?.Clone();
+            c.challenge = challenge?.Clone();
+            c.pack = pack?.Clone();
+            c.squad = squad?.Clone();
+            c.rivals = rivals?.Clone();
             if (roster != null)
             {
                 c.roster = new RosterEntry[roster.Length];
@@ -39,6 +44,10 @@ namespace DinoHunt.Core
 
         [Tooltip("Fixed simulation timestep in seconds (1/60 = 0.0166...). Never use Time.deltaTime in sim logic.")]
         public float fixedDeltaTime = 1f / 60f;
+
+        [Header("Rounds")]
+        [Tooltip("Rounds in a match: everyone comes back each round, the camps swap, and the most eggs over all rounds wins. See Match.")]
+        public int rounds = 3;
 
         [Header("Teams")]
         [Tooltip("Agents per team. 3 = a proper skirmish; a death no longer instantly ends the match.")]
@@ -75,6 +84,19 @@ namespace DinoHunt.Core
         [Tooltip("Distance to a dropped egg within which an agent picks it up.")]
         public float pickupRadius = 3f;
 
+        [Header("Going in as a team")]
+        [Tooltip("This far from the nest soldiers wait for the rest of the team before the first trip in and after each delivery. 0 = nobody waits.")]
+        public float rallyRadius = 70f;
+
+        [Tooltip("The longest anyone waits there, in seconds.")]
+        public float rallySeconds = 20f;
+
+        [Tooltip("Within this distance of the nest soldiers without an egg advance carefully. 0 = they run all the way.")]
+        public float carefulRadius = 60f;
+
+        [Tooltip("Speed of the careful advance, times the running speed.")]
+        public float carefulSpeed = 0.5f;
+
         [Header("Timing")]
         [Tooltip("Match timer in seconds — a backstop that should almost never fire. Large so the map isn't distance-constrained; resolves by eggs delivered if it fires.")]
         public float matchTimerSeconds = 900f;
@@ -86,7 +108,7 @@ namespace DinoHunt.Core
         [Tooltip("Raptor health. 208 = 26 rifle hits (2x the ~13 needed to kill an agent) — an expensive team investment out of the finite 90-round pool.")]
         public float raptorHealth = 208f;
 
-        [Tooltip("Raptor movement speed. Must sit between carrier speed and runner speed to be scary without making eggs impossible.")]
+        [Tooltip("Raptor movement speed while stalking and returning. See raptorChargeSpeed for the final rush.")]
         public float raptorSpeed = 8f;
 
         [Tooltip("Claw damage per hit. GDD flags silent + 30 as likely too lethal; M7 kept it unchanged since the screech already serves as the audible tell.")]
@@ -95,8 +117,8 @@ namespace DinoHunt.Core
         [Tooltip("Melee reach of the claw.")]
         public float clawRange = 3.5f;
 
-        [Tooltip("Seconds between claw strikes.")]
-        public float raptorAttackInterval = 1f;
+        [Tooltip("Seconds between claw strikes. 1.55 lets the raptors win a bit over a quarter of the rounds on the fallen base, now that soldiers miss and go in together.")]
+        public float raptorAttackInterval = 1.55f;
 
         [Tooltip("An agent within this distance of the nest wakes the raptor.")]
         public float raptorAggroRadius = 26f;
@@ -124,10 +146,19 @@ namespace DinoHunt.Core
         public float packEncircleRadius = 22f;
 
         [Tooltip("Seconds a raptor stalks its arc before charging. Randomised per hunt within ±packCommitJitter so the pattern is learnable but the instance never is.")]
-        public float packCommitDelay = 2.2f;
+        public float packCommitDelay = 6f;
 
         [Tooltip("Random spread on the commit delay. This is the 'pattern is fixed, instance is random' rule that keeps raptors feeling intelligent forever (GDD principle 6).")]
-        public float packCommitJitter = 1.6f;
+        public float packCommitJitter = 3f;
+
+        [Tooltip("Speed of the final rush, once a raptor has committed. Faster than a runner (agentSpeed), so breaking away is not enough: soldiers must spot it early, shoot it, or leave its leash.")]
+        public float raptorChargeSpeed = 22f;
+
+        [Tooltip("A stalking raptor this close to its prey stops creeping and charges.")]
+        public float raptorPounceRange = 14f;
+
+        [Tooltip("Seconds between a stalking raptor's choices of which cover to move to.")]
+        public float stalkCheckInterval = 0.5f;
 
         [Tooltip("How long (seconds) a raptor remembers who shot it, for the retaliation aggro pull.")]
         public float raptorRetaliationSeconds = 3f;
@@ -173,6 +204,9 @@ namespace DinoHunt.Core
         [Tooltip("Full field-of-view cone width in degrees, centered on facing. Wide 'alert' cone, not human FPS-narrow.")]
         public float agentFovDegrees = 140f;
 
+        [Tooltip("Seconds a soldier stays aware of an enemy or raptor after losing sight of it. 0 = forgets at once, which makes soldiers turn back and forth on the spot.")]
+        public float sightMemorySeconds = 1.5f;
+
         [Tooltip("Seconds a raptor screech stays as a 'something's hunting' alert for agents who can't see the raptor directly (sound, not sight — GDD §8.4).")]
         public float raptorAlertSeconds = 6f;
 
@@ -190,6 +224,9 @@ namespace DinoHunt.Core
         [Tooltip("Agent starting health. Delivery is the only heal (added later); damage is permanent.")]
         public float agentHealth = 100f;
 
+        [Tooltip("How well the AI soldiers shoot, on both teams.")]
+        public AimSkill aim = new AimSkill();
+
         [Tooltip("Primary weapon: finite 90-round pool (30 mag + 60 reserve), long TTK.")]
         public WeaponSpec rifle = new WeaponSpec();
 
@@ -205,5 +242,25 @@ namespace DinoHunt.Core
             startingReserve = 0,
             infinite = true
         };
+
+        [Header("A soldier played by a person")]
+        public PlayerConfig player = new PlayerConfig();
+
+        public PackConfig pack = new PackConfig();
+
+        [Header("Teammates of a person")]
+        public SquadConfig squad = new SquadConfig();
+
+        [Header("Soldiers against a person")]
+        public RivalConfig rivals = new RivalConfig();
+
+        [Header("A person in the match")]
+        [Tooltip("Seconds after the person fell until they can take over a mate that is still alive.")]
+        public float takeOverAfter = 3f;
+
+        public ChallengeConfig challenge = new ChallengeConfig();
+
+        [Header("A raptor played by a person")]
+        public RaptorPlayerConfig raptorPlayer = new RaptorPlayerConfig();
     }
 }

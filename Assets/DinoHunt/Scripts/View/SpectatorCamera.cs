@@ -25,6 +25,10 @@ namespace DinoHunt.View
         [Tooltip("Fixed distance from the framed center to the camera, in world units. ~110 frames the nest (radius 16), the raptors around it and arriving soldiers.")]
         [SerializeField] private float distance = 110f;
 
+        /// <summary>Show the scene's sky behind the arena instead of a plain dark colour.</summary>
+        [System.NonSerialized] public bool ShowSky;
+
+        private Pose? _view;
         private Camera _camera;
         private Vector3 _center;
         private float _farExtent;
@@ -40,6 +44,13 @@ namespace DinoHunt.View
             Apply();
         }
 
+        /// <summary>Look at the map from one fixed spot instead, behind the setup screen. Null = back to the framing.</summary>
+        public void HoldView(Pose? view)
+        {
+            _view = view;
+            Apply();
+        }
+
         private void LateUpdate()
         {
             if (_framed) Apply();
@@ -52,7 +63,7 @@ namespace DinoHunt.View
         {
             _camera.orthographic = false;
             _camera.fieldOfView = fieldOfView;
-            _camera.clearFlags = CameraClearFlags.SolidColor;
+            _camera.clearFlags = ShowSky ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             _camera.backgroundColor = new Color(0.07f, 0.08f, 0.11f);
 
             float pitch = pitchDegrees * Mathf.Deg2Rad;
@@ -63,8 +74,14 @@ namespace DinoHunt.View
             transform.position = _center - forward * distance;
             transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
 
+            if (_view.HasValue)
+            {
+                transform.SetPositionAndRotation(_view.Value.position, _view.Value.rotation);
+                _camera.fieldOfView = 58f;
+            }
+
             _camera.nearClipPlane = 0.3f;
-            _camera.farClipPlane = distance * 2f + _farExtent + 100f;
+            _camera.farClipPlane = ShowSky ? 3000f : distance * 2f + _farExtent + 100f;
         }
     }
 }

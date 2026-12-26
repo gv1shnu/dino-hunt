@@ -1,3 +1,4 @@
+using System;
 using DinoHunt.Arena;
 using DinoHunt.Core;
 using DinoHunt.Logging;
@@ -45,6 +46,30 @@ namespace DinoHunt.Batch
             }
 
             return MatchStats.Derive(sink.Lines, config.seed, ticks);
+        }
+
+        /// <summary>Run a whole match, every round of it, and return it finished.</summary>
+        /// <param name="brainFor">Who decides in each round, or null for the usual AI.</param>
+        /// <param name="afterStep">Called after every tick.</param>
+        public static Match RunMatch(MatchConfig config, ArenaLayout layout, IEventSink sink = null, Func<int, IAgentBrain> brainFor = null,
+                                     Action<Match> afterStep = null, int maxTicksPerRound = DefaultMaxTicks)
+        {
+            ArenaLayout resolved = ArenaGeometry.Resolve(layout, config.seed); // one map for all rounds
+            var boxes = ArenaGeometry.Build(resolved, config.seed, buildingPaletteSize: 4);
+            var match = new Match(config, ArenaGeometry.MakePoints(resolved), new GridPathfinder(boxes, resolved), new AnalyticLineOfSight(boxes),
+                sink, settings: MatchReplay.Settings(config, layout, "headless"));
+            while (!match.Over)
+            {
+                Simulation sim = match.NextRound(brainFor?.Invoke(match.Round + 1));
+                sim.Start();
+                while (sim.IsRunning && sim.Clock.Tick < maxTicksPerRound)
+                {
+                    sim.Step();
+                    afterStep?.Invoke(match);
+                }
+                match.EndRound();
+            }
+            return match;
         }
     }
 }

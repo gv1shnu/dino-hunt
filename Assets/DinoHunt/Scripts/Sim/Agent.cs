@@ -68,6 +68,44 @@ namespace DinoHunt.Sim
         public Vector3 HeardEggPos;
         public double HeardEggAt = double.NegativeInfinity;
 
+        /// <summary>What it is doing now, as of its last decision. A brain leans towards carrying on with it.</summary>
+        public ActionType Doing;
+
+        /// <summary>It goes where the person of its team goes, now and as of the last tick. See Simulation.Squad.cs.</summary>
+        public bool WithPerson, WasWithPerson;
+
+        // Going round an enemy, waiting for a carrier and falling back. See Simulation.Rivals.cs.
+        public Vector3 FlankTo, AmbushTo;
+        public double FlankUntil, AmbushUntil, FallBackUntil;
+
+        /// <summary>A raptor came close and has not been shaken off yet. It takes more distance to calm down than to take fright.</summary>
+        public bool WaryOfRaptor;
+
+        /// <summary>Seconds spent retreating since it was last hit. Fear wears off: nothing heals by waiting.</summary>
+        public float RetreatedFor;
+
+        // When each of the others was last actually seen, by place in the match's lists. See WorldView.Knows.
+        public double[] SawAgentAt, SawRaptorAt;
+
+        /// <summary>Places already looked at in the search for a lost egg, one bit each. See WorldView.NextPlaceToSearch.</summary>
+        public ulong Searched;
+
+        /// <summary>How fast it moved during the last tick, from 0 standing to 1 running. A runner is harder to hit.</summary>
+        public float Pace;
+        public Vector3 PlaceBefore;
+
+        // What it is aiming at, for how long without a break, and when it last did. See Simulation.Aim.cs.
+        public object AimedAt;
+        public float AimedFor;
+        public double AimedLast = double.NegativeInfinity;
+
+        /// <summary>Seconds spent waiting for the team before this trip to the nest, and whether the wait is over.</summary>
+        public float WaitedForTeam;
+        public bool GoneIn;
+
+        /// <summary>Which way to the nest this soldier takes on the current trip. -1 = the map has no lanes.</summary>
+        public int Lane = -1;
+
         public Vector3 Destination;
 
         /// <summary>Current path corners (from the pathfinder) and the index of the next corner to reach.</summary>
@@ -92,6 +130,7 @@ namespace DinoHunt.Sim
             Weapon = weapon;
             Intent = "spawning";
             Destination = spawn;
+            PlaceBefore = spawn;
         }
     }
 }

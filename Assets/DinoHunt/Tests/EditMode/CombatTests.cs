@@ -43,7 +43,7 @@ namespace DinoHunt.Tests
         [Test]
         public void MatchStartAndSpawns_AreLogged()
         {
-            var sim = NewCombatSim(new MatchConfig { raptorCount = 0, eggCount = 0, personality = Aggressive, perAgentPersonalities = false,seed = 1, teamSize = 1 }, out var sink);
+            var sim = NewCombatSim(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0, eggCount = 0, personality = Aggressive, perAgentPersonalities = false,seed = 1, teamSize = 1 }, out var sink);
             sim.Start();
             Assert.AreEqual(1, sink.Count("match_start"));
             Assert.AreEqual(2, sink.Count("spawn"));
@@ -52,7 +52,7 @@ namespace DinoHunt.Tests
         [Test]
         public void Engaging_ProducesShotsAndDamage()
         {
-            var sim = NewCombatSim(new MatchConfig { raptorCount = 0, eggCount = 0, personality = Aggressive, perAgentPersonalities = false,seed = 1, teamSize = 1 }, out var sink);
+            var sim = NewCombatSim(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0, eggCount = 0, personality = Aggressive, perAgentPersonalities = false,seed = 1, teamSize = 1 }, out var sink);
             sim.Start();
             for (int i = 0; i < 60; i++) sim.Step();
 
@@ -63,7 +63,7 @@ namespace DinoHunt.Tests
         [Test]
         public void CombatRunsToDeath_AndMatchEnds()
         {
-            var sim = NewCombatSim(new MatchConfig { raptorCount = 0, eggCount = 0, personality = Aggressive, perAgentPersonalities = false,seed = 1, teamSize = 1 }, out var sink);
+            var sim = NewCombatSim(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0, eggCount = 0, personality = Aggressive, perAgentPersonalities = false,seed = 1, teamSize = 1 }, out var sink);
             sim.Start();
             for (int i = 0; i < 6000 && sim.IsRunning; i++) sim.Step();
 
@@ -89,7 +89,7 @@ namespace DinoHunt.Tests
             var sink = new InMemoryEventSink();
             var points = ClosePoints();
             points.Nest = new Vector3(0f, 0f, 500f); // raptors stay far from the shootout
-            var config = new MatchConfig { seed = 1, teamSize = 1, eggCount = 1, raptorCount = raptorCount };
+            var config = new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, seed = 1, teamSize = 1, eggCount = 1, raptorCount = raptorCount };
             config.rifle.damage = config.agentHealth; // one shot each, fired on the same tick
             var sim = new Simulation(config, points, new StraightPathfinder(), new AlwaysVisibleLineOfSight(), sink, brain: new ShootOnSightBrain());
             sim.Start();
@@ -122,7 +122,7 @@ namespace DinoHunt.Tests
         public void SingleSurvivor_WithNoRaptorAlive_StillWins()
         {
             var sink = new InMemoryEventSink();
-            var config = new MatchConfig { seed = 1, teamSize = 1, eggCount = 1, raptorCount = 0 };
+            var config = new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, seed = 1, teamSize = 1, eggCount = 1, raptorCount = 0 };
             config.rifle.damage = config.agentHealth * 0.5f;
             var sim = new Simulation(config, ClosePoints(), new StraightPathfinder(), new AlwaysVisibleLineOfSight(), sink, brain: new ShootOnSightBrain());
             sim.Start();
@@ -140,7 +140,7 @@ namespace DinoHunt.Tests
             // Tiny rifle pool, unkillable agents (huge HP) so we can observe the weapon switch.
             var config = new MatchConfig
             {
-                seed = 1,
+                aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, seed = 1,
                 teamSize = 1,
                 raptorCount = 0,
                 eggCount = 0,
@@ -163,8 +163,8 @@ namespace DinoHunt.Tests
         [Test]
         public void SameSeed_ProducesIdenticalEventStream()
         {
-            var a = NewCombatSim(new MatchConfig { raptorCount = 0, eggCount = 0, personality = Aggressive, perAgentPersonalities = false,seed = 777, teamSize = 2 }, out var sinkA);
-            var b = NewCombatSim(new MatchConfig { raptorCount = 0, eggCount = 0, personality = Aggressive, perAgentPersonalities = false,seed = 777, teamSize = 2 }, out var sinkB);
+            var a = NewCombatSim(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0, eggCount = 0, personality = Aggressive, perAgentPersonalities = false,seed = 777, teamSize = 2 }, out var sinkA);
+            var b = NewCombatSim(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0, eggCount = 0, personality = Aggressive, perAgentPersonalities = false,seed = 777, teamSize = 2 }, out var sinkB);
             a.Start();
             b.Start();
             for (int i = 0; i < 4000 && (a.IsRunning || b.IsRunning); i++) { a.Step(); b.Step(); }

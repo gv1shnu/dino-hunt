@@ -148,6 +148,78 @@ namespace DinoHunt.Tests
             Assert.AreNotEqual(ActionType.HuntRaptor, brain.Decide(a, world).Type, "a carrier runs the egg home, never brawls the raptor");
         }
 
+        // ---- hurt soldiers and remembered eggs ----
+
+        private static WorldView World(List<Agent> agents, List<Egg> eggs, List<Raptor> raptors = null, double now = 100.0)
+        {
+            var w = new WorldView(agents, raptors ?? new List<Raptor>(), eggs, Points(), new AlwaysVisibleLineOfSight(), 80f, 360f);
+            w.BeginTick(now);
+            return w;
+        }
+
+        private static Agent HurtCautious()
+        {
+            Agent a = MakeAgent(0, Team.Blue, new Vector3(-45f, 0f, 0f), P(0.2f, 0.4f, 0.85f, 0.2f, 0.8f));
+            a.Health = 20f;
+            return a;
+        }
+
+        [Test]
+        public void HurtSoldier_WithNobodyAfterIt_GoesBackForTheEggs()
+        {
+            Agent a = HurtCautious();
+            var w = World(new List<Agent> { a }, new List<Egg> { new Egg(0, Vector3.zero) });
+            Assert.AreEqual(ActionType.GrabEgg, new UtilityBrain().Decide(a, w).Type, "nothing at base heals, so waiting there only stalls the match");
+        }
+
+        [Test]
+        public void HurtSoldier_StillRetreats_FromAnEnemyItSees_OrWasJustWarnedAbout()
+        {
+            var eggs = new List<Egg> { new Egg(0, Vector3.zero) };
+
+            Agent a = HurtCautious();
+            Agent enemy = MakeAgent(1, Team.Red, new Vector3(-20f, 0f, 0f), P(0.5f, 0.5f, 0.5f, 0.5f, 0.5f));
+            Assert.AreEqual(ActionType.Retreat, new UtilityBrain().Decide(a, World(new List<Agent> { a, enemy }, eggs)).Type, "enemy in view");
+
+            Agent warned = HurtCautious();
+            warned.HeardEnemyPos = Vector3.zero;
+            warned.HeardEnemyAt = 95.0;
+            Assert.AreEqual(ActionType.Retreat, new UtilityBrain().Decide(warned, World(new List<Agent> { warned }, eggs)).Type, "warned five seconds ago");
+
+            warned.HeardEnemyAt = 60.0;
+            Assert.AreEqual(ActionType.GrabEgg, new UtilityBrain().Decide(warned, World(new List<Agent> { warned }, eggs)).Type, "that warning is long over");
+        }
+
+        [Test]
+        public void ReportedEgg_IsRememberedOnceTheNestIsEmpty_ButNotBefore()
+        {
+            Agent a = MakeAgent(0, Team.Blue, new Vector3(-45f, 0f, 0f), P(0.2f, 0.5f, 0.2f, 0.5f, 0.2f));
+            a.HeardEggPos = new Vector3(20f, 0f, 10f);
+            a.HeardEggAt = 10.0; // ninety seconds old
+            var dropped = new Egg(0, a.HeardEggPos) { State = EggState.Dropped };
+            var inNest = new Egg(1, Vector3.zero);
+
+            Decision d = new UtilityBrain().Decide(a, World(new List<Agent> { a }, new List<Egg> { dropped }));
+            Assert.AreEqual(ActionType.Investigate, d.Type);
+            Assert.AreEqual(a.HeardEggPos, d.Destination);
+
+            Assert.IsFalse(World(new List<Agent> { a }, new List<Egg> { dropped, inNest }).HasFreshEggReport(a), "with eggs in the nest an old report still goes stale");
+        }
+
+        [Test]
+        public void DroppedEgg_NobodyReported_IsNotKnown()
+        {
+            Agent a = MakeAgent(0, Team.Blue, new Vector3(-45f, 0f, 0f), P(0.2f, 1f, 0.2f, 0.5f, 0.2f));
+            var dropped = new Egg(0, new Vector3(200f, 0f, 90f)) { State = EggState.Dropped };
+            WorldView w = World(new List<Agent> { a }, new List<Egg> { dropped });
+            Assert.IsFalse(w.HasFreshEggReport(a));
+            Vector3 first = new UtilityBrain().Decide(a, w).Destination;
+            dropped.Position = new Vector3(-150f, 0f, -90f);
+            a.Searched = 0;
+            Assert.AreEqual(first, new UtilityBrain().Decide(a, w).Destination, "it may go looking, but where the egg really lies must make no difference");
+            Assert.Greater((first - new Vector3(200f, 0f, 90f)).magnitude, 1f);
+        }
+
         private sealed class StraightPathfinder : IPathfinder
         {
             public bool TryFindPath(Vector3 s, Vector3 e, List<Vector3> o) { o.Clear(); o.Add(s); o.Add(e); return true; }

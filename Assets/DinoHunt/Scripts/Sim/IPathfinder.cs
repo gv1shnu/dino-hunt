@@ -16,4 +16,13 @@ namespace DinoHunt.Sim
         /// </summary>
         bool TryFindPath(Vector3 start, Vector3 end, List<Vector3> cornersOut);
     }
+
+    /// <summary>
+    /// Optional extra of a pathfinder: is the straight step between two nearby spots free of walls?
+    /// Only maps with tight spaces ask (see ArenaPoints.TightSpacing).
+    /// </summary>
+    public interface IGroundCheck
+    {
+        bool IsClear(Vector3 from, Vector3 to);
+    }
 }

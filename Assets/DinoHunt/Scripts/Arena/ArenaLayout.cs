@@ -3,6 +3,8 @@ using UnityEngine;
 
 namespace DinoHunt.Arena
 {
+    public enum ArenaMap { Random, FallenBase }
+
     /// <summary>
     /// Serializable description of the symmetric greybox arena. All distances in world units.
     /// Mirrored across the arena center (the nest), so only one side's parameters are specified
@@ -15,6 +17,9 @@ namespace DinoHunt.Arena
     [Serializable]
     public sealed class ArenaLayout
     {
+        [Tooltip("Random = the seeded greybox arena described below. FallenBase = the hand-made military base by the sea, which ignores every value below.")]
+        public ArenaMap map = ArenaMap.Random;
+
         [Header("Overall")]
         [Tooltip("Distance from arena center (nest) to each base center along the X axis. GDD §9.3: the primary tuning dial. 350 chosen from a headless distance sweep (250..1600) verified at n=120: 350 is the only value healthy on ALL six MatchHealth checks (skew 20%, 156s, 4.83 eggs). 600 gives more raptor combat but ships a real ~40% blue team-skew (the §4 race-to-nest ordering artifact) and is gated on fixing that first.")]
         public float nestToBaseDistance = 350f;
@@ -67,5 +72,18 @@ namespace DinoHunt.Arena
 
         [Tooltip("Distance band for nest-scatter structures, measured out from the nest edge (x = min, y = max).")]
         public Vector2 nestScatterBand = new Vector2(8f, 70f);
+
+        [Header("Nest cover (walls the raptors lie in wait behind)")]
+        [Tooltip("Distance from the nest centre to the middle of each wall. Eight walls ring the nest, mirrored left/right and top/bottom. 0 removes them, and raptors go back to idling on the bare nest edge.")]
+        public float nestCoverDistance = 40f;
+
+        [Tooltip("Where each wall starts and ends, measured from the centre line it stands beside. The start keeps the four lanes into the nest open; the end keeps the corners open.")]
+        public Vector2 nestCoverSpan = new Vector2(12f, 28f);
+
+        [Tooltip("Wall thickness.")]
+        public float nestCoverThickness = 6f;
+
+        [Tooltip("Wall height. The raptor model stands 11 tall, so anything lower shows its back over the wall.")]
+        public float nestCoverHeight = 12f;
     }
 }

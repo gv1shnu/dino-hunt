@@ -43,6 +43,12 @@ namespace DinoHunt.Arena
             var root = new GameObject("Arena");
             _root = root.transform;
 
+            if (_layout.map == ArenaMap.FallenBase)
+            {
+                FallenBaseView.Build(_root, ArenaGeometry.Build(_layout, seed, 1));
+                return;
+            }
+
             BuildGround();
             BuildNest();
             BuildBase("BlueBase", BlueBaseCenter, GreyboxMaterials.BlueBase);
@@ -53,6 +59,8 @@ namespace DinoHunt.Arena
             var coverRoot = new GameObject("Cover").transform;
             var structureRoot = new GameObject("Structures").transform;
             var nestScatterRoot = new GameObject("NestScatter").transform;
+            var nestCoverRoot = new GameObject("NestCover").transform;
+            nestCoverRoot.SetParent(_root, false);
             coverRoot.SetParent(_root, false);
             structureRoot.SetParent(_root, false);
             nestScatterRoot.SetParent(_root, false);
@@ -62,6 +70,7 @@ namespace DinoHunt.Arena
                 ArenaBox b = boxes[i];
                 Transform parent = b.Kind == ArenaBoxKind.Cover ? coverRoot
                                  : b.Kind == ArenaBoxKind.Structure ? structureRoot
+                                 : b.Kind == ArenaBoxKind.NestCover ? nestCoverRoot
                                  : nestScatterRoot;
                 Color color = b.ColorIndex < 0
                     ? GreyboxMaterials.Cover
@@ -87,7 +96,7 @@ namespace DinoHunt.Arena
         {
             var ground = CreatePrimitive(PrimitiveType.Plane, "Ground", GreyboxMaterials.Ground, _root);
             // Unity's plane is 10x10 units at scale 1; scale to cover the arena with margin.
-            float span = (Extent + 6f) * 2f;
+            float span = (Extent + ArenaGeometry.GroundMargin) * 2f;
             ground.transform.localScale = new Vector3(span / 10f, 1f, span / 10f);
             ground.transform.position = Vector3.zero;
         }

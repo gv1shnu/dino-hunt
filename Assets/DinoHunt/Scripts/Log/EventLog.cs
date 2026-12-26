@@ -47,6 +47,19 @@ namespace DinoHunt.Logging
         public void ShotFired(Agent shooter, string weapon, string targetId) =>
             _sink.Write(Head("shot_fired").Str("actor", Id(shooter)).Str("weapon", weapon).Str("target", targetId).End());
 
+        /// <summary>A shot aimed by a person: what it hit, if anything, and where on the body.</summary>
+        public void PlayerShot(Agent shooter, string weapon, string targetId, HitZone zone) =>
+            _sink.Write(Head("shot_fired").Str("actor", Id(shooter)).Str("weapon", weapon).Str("target", targetId ?? "none").Str("zone", ZoneNames[(int)zone]).End());
+
+        private static readonly string[] ZoneNames = { "none", "head", "body", "legs" };
+
+        public void PlayerJoined(string actor, string team) => _sink.Write(Head("player_joined").Str("actor", actor).Str("team", team).End());
+
+        /// <summary>What the person at the controls did, whenever it changes. With the seed this is the whole match: see PlayerInputLog.</summary>
+        public void PlayerInput(string actor, in PlayerCommand c) =>
+            _sink.Write(Head("player_input").Str("actor", actor).Int("tick", _clock.Tick).Int("strafe", c.Strafe).Int("ahead", c.Ahead)
+                .Int("yaw", c.Yaw).Int("pitch", c.Pitch).Int("keys", (int)c.Keys).End());
+
         public void Damage(Agent target, float amount, string byId, float remainingHp) =>
             _sink.Write(Head("damage").Str("actor", Id(target)).Num("amount", amount).Str("by", byId).Num("hp", remainingHp).End());
 
@@ -72,6 +85,10 @@ namespace DinoHunt.Logging
         public void RaptorScreech(Raptor r) =>
             _sink.Write(Head("raptor_screech").Str("actor", r.LogId).Pos("pos", r.Position).End());
 
+        /// <summary>A leap by a raptor a person plays, once it is over: whom it caught, or "none".</summary>
+        public void RaptorLeap(Raptor r, Agent caught) =>
+            _sink.Write(Head("raptor_leap").Str("actor", r.LogId).Str("caught", caught != null ? Id(caught) : "none").Pos("pos", r.Position).End());
+
         public void RaptorDeath(Raptor r, string killerId) =>
             _sink.Write(Head("raptor_death").Str("actor", r.LogId).Str("killer", killerId).End());
 
@@ -87,6 +104,10 @@ namespace DinoHunt.Logging
         /// <summary>An agent perceiving something worth calling out — enemy/carrier/dropped-egg spotted (M7).</summary>
         public void RadioCallout(Agent a, string kind, Vector3 pos) =>
             _sink.Write(Head("radio_callout").Str("actor", Id(a)).Str("team", TeamName(a)).Str("kind", kind).Pos("pos", pos).End());
+
+        /// <summary>A raptor dragged a dropped egg back to the nest.</summary>
+        public void EggBroughtBack(Raptor r, Egg egg) =>
+            _sink.Write(Head("egg_brought_back").Str("actor", r.LogId).Str("egg", egg.LogId).End());
 
         public void EggDelivered(Agent a, Egg egg, bool stolen) =>
             _sink.Write(Head("egg_delivered").Str("actor", Id(a)).Str("team", TeamName(a)).Str("egg", egg.LogId).Bool("stolen", stolen).End());

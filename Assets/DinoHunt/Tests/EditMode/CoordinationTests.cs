@@ -108,6 +108,87 @@ namespace DinoHunt.Tests
             Assert.Pass("radio memory is populated only through same-team broadcast (see Simulation.BroadcastEnemyReport)");
         }
 
+        [Test]
+        public void SoldiersOnlyKnowOfEggs_TheySawOrATeammateReported()
+        {
+            int reports = 0;
+            for (ulong seed = 1; seed <= 12; seed++)
+            {
+                ArenaLayout layout = ArenaGeometry.Resolve(Layout(), seed);
+                var boxes = ArenaGeometry.Build(layout, seed, buildingPaletteSize: 4);
+                var sink = new InMemoryEventSink();
+                var config = new MatchConfig { seed = seed };
+                var los = new AnalyticLineOfSight(boxes);
+                ArenaPoints points = ArenaGeometry.MakePoints(layout);
+                var sim = new Simulation(config, points, new GridPathfinder(boxes, layout), los, sink);
+                sim.Start();
+
+                var before = new double[sim.Agents.Count];
+                for (int i = 0; i < before.Length; i++) before[i] = double.NegativeInfinity;
+                for (int t = 0; t < 60 * 300 && sim.IsRunning; t++)
+                {
+                    int firstLine = sink.Lines.Count;
+                    var stood = new Vector3[sim.Agents.Count];
+                    foreach (Agent a in sim.Agents) stood[a.Id] = a.Position;
+                    sim.Step();
+                    foreach (Agent a in sim.Agents)
+                    {
+                        if (a.HeardEggAt > before[a.Id])
+                        {
+                            reports++;
+                            bool sawIt = (a.HeardEggPos - stood[a.Id]).magnitude <= config.agentSightRange + 1f
+                                         && (los.CanSee(points.Eye(stood[a.Id]), points.Eye(a.HeardEggPos)) || los.CanSee(points.Eye(a.Position), points.Eye(a.HeardEggPos)));
+                            Assert.IsTrue(sawIt || WasReportedBy(sink.Lines, firstLine, a, sim, config.agentSightRange), $"seed {seed}: agent {a.Id} learned of an egg it did not see and nobody on its team reported");
+                        }
+                        before[a.Id] = a.HeardEggAt;
+                    }
+                }
+            }
+            Assert.Greater(reports, 0, "no egg was ever reported, so nothing was tested");
+        }
+
+        /// <summary>Did a teammate who was within sight of the spot call out an egg there, in the lines since firstLine?</summary>
+        private static bool WasReportedBy(IReadOnlyList<string> lines, int firstLine, Agent listener, Simulation sim, float sightRange)
+        {
+            for (int i = firstLine; i < lines.Count; i++)
+            {
+                if (JsonRead.Type(lines[i]) != "radio_callout" || JsonRead.Field(lines[i], "kind") != "egg_spotted") continue;
+                foreach (Agent speaker in sim.Agents)
+                    if (speaker != listener && speaker.Team == listener.Team
+                        && JsonRead.Field(lines[i], "actor") == (speaker.Team == Team.Blue ? "blue_" : "red_") + speaker.Id
+                        && (speaker.Position - listener.HeardEggPos).magnitude <= sightRange + 1f) return true;
+            }
+            return false;
+        }
+
+        [Test]
+        public void RadioOff_NobodyLearnsOfADroppedEgg()
+        {
+            for (ulong seed = 1; seed <= 6; seed++)
+            {
+                ArenaLayout layout = ArenaGeometry.Resolve(Layout(), seed);
+                var boxes = ArenaGeometry.Build(layout, seed, buildingPaletteSize: 4);
+                var sim = new Simulation(new MatchConfig { seed = seed, radioEnabled = false }, ArenaGeometry.MakePoints(layout), new GridPathfinder(boxes, layout), new AnalyticLineOfSight(boxes));
+                sim.Start();
+                for (int t = 0; t < 60 * 300 && sim.IsRunning; t++) sim.Step();
+                foreach (Agent a in sim.Agents) Assert.IsTrue(double.IsNegativeInfinity(a.HeardEggAt));
+            }
+        }
+
+        [Test]
+        public void ASoldierWhoFindsTheReportedEggGone_ForgetsIt()
+        {
+            var config = new MatchConfig { seed = 4, teamSize = 1, raptorCount = 0, eggCount = 1 };
+            var sim = new Simulation(config, ArenaGeometry.MakePoints(Layout()), new StraightPathfinder(), new AlwaysVisibleLineOfSight());
+            sim.Eggs[0].State = EggState.Delivered; // nothing left anywhere, only a report that is out of date
+            Agent a = sim.Agents[0];
+            a.HeardEggPos = a.Position + new Vector3(30f, 0f, 0f);
+            a.HeardEggAt = 0.0;
+            sim.Start();
+            for (int t = 0; t < 60 * 10; t++) sim.Step();
+            Assert.IsTrue(double.IsNegativeInfinity(a.HeardEggAt), "it went to look, so it should not keep going back");
+        }
+
         // ---- raptor pack ----
 
         [Test]

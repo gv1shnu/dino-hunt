@@ -8,7 +8,7 @@ namespace DinoHunt.Sim
     /// tall cover cubes block sight — which is exactly what we want. Deterministic on a given
     /// machine for static geometry (same cross-machine caveat as NavMesh).
     /// </summary>
-    public sealed class RaycastLineOfSight : ILineOfSight
+    public sealed class RaycastLineOfSight : ILineOfSight, IShotWalls
     {
         private readonly int _mask;
 
@@ -24,5 +24,8 @@ namespace DinoHunt.Sim
             if (dist < 0.001f) return true;
             return !Physics.Raycast(from, d / dist, dist, _mask, QueryTriggerInteraction.Ignore);
         }
+
+        public float FreeDistance(Vector3 from, Vector3 direction, float range) =>
+            Physics.Raycast(from, direction, out RaycastHit hit, range, _mask, QueryTriggerInteraction.Ignore) ? hit.distance : range;
     }
 }

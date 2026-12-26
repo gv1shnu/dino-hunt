@@ -16,10 +16,8 @@ namespace DinoHunt.Core
     /// headless. Vector3 math, NavMesh path queries, and LOS queries are allowed (navigation,
     /// not rendering) and are injected as seams so the sim stays testable without Unity subsystems.
     /// </summary>
-    public sealed class Simulation
+    public sealed partial class Simulation
     {
-        private const float EyeHeight = 1.2f;
-
         public MatchConfig Config { get; }
         public SimClock Clock { get; }
         public EventLog Log { get; }
@@ -36,6 +34,9 @@ namespace DinoHunt.Core
         private readonly IPathfinder _pathfinder;
         private readonly ILineOfSight _los;
         private readonly IAgentBrain _brain;
+        private readonly IGroundCheck _ground; // null on open maps
+        private readonly float _bodySpacing;
+        private readonly string _matchId;
         private WorldView _world;
         private readonly List<Agent> _agents = new List<Agent>();
         private readonly List<Egg> _eggs = new List<Egg>();
@@ -84,7 +85,7 @@ namespace DinoHunt.Core
 
         public Simulation(MatchConfig config, ArenaPoints points = null, IPathfinder pathfinder = null,
                           ILineOfSight los = null, IEventSink sink = null, IEventSink snapshotSink = null,
-                          IAgentBrain brain = null)
+                          IAgentBrain brain = null, string matchId = null)
         {
             Config = config;
             Clock = new SimClock(config.fixedDeltaTime);
@@ -93,20 +94,28 @@ namespace DinoHunt.Core
             _pathfinder = pathfinder;
             _los = los ?? new AlwaysVisibleLineOfSight();
             _brain = brain ?? new UtilityBrain();
+            bool tight = points != null && points.TightSpacing > 0f;
+            _ground = tight ? pathfinder as IGroundCheck : null;
+            _bodySpacing = tight ? points.TightSpacing : config.agentSeparation;
             _snapshotSink = snapshotSink;
-            Log = new EventLog(sink ?? new NullEventSink(), Clock, "m_" + config.seed, config.seed);
+            _matchId = matchId ?? "m_" + config.seed;
+            Log = new EventLog(sink ?? new NullEventSink(), Clock, _matchId, config.seed);
 
             if (_points != null)
             {
                 SpawnAgents();
                 SpawnEggs();
                 SpawnRaptors();
+                Welcome(brain as PlayerBrain);
             }
 
             _world = new WorldView(_agents, _raptors, _eggs, _points, _los, config.agentSightRange, config.agentFovDegrees)
             {
-                RadioMemorySeconds = config.radioMemorySeconds
+                RadioMemorySeconds = config.radioMemorySeconds,
+                Ground = pathfinder as IGroundCheck,
+                SightMemorySeconds = config.sightMemorySeconds
             };
+            StartPack();
         }
 
         public void Start()
@@ -125,7 +134,10 @@ namespace DinoHunt.Core
             if (!IsRunning) return;
 
             Clock.Step();
+            int asked = _person != null ? _person.Asked : 0;
             _world.BeginTick(Clock.Time);
+            MeasurePace();
+            StepSquad();
 
             // Alternate the stepping order every tick.
             //
@@ -143,8 +155,11 @@ namespace DinoHunt.Core
 
             ResolveSeparation();
 
+            PackLooks();
             for (int i = 0; i < _raptors.Count; i++)
                 StepRaptor(_raptors[i]);
+
+            if (_person != null && _person.Asked == asked) StepFallen(_person.NextCommand()); // once a tick, whatever happened in it
 
             if (_deathThisTick)
             {
@@ -155,7 +170,7 @@ namespace DinoHunt.Core
             if (_snapshotSink != null && Config.logStateSnapshots && Clock.Tick % Config.snapshotIntervalTicks == 0)
                 WriteSnapshots();
 
-            if (!_ended && Clock.Time >= Config.matchTimerSeconds)
+            if (!_ended && Clock.Time >= TimeLimit)
                 EndMatch("timeout", WinnerByEggs());
         }
 
@@ -193,6 +208,7 @@ namespace DinoHunt.Core
             }
 
             agent.Facing = Flatten(_points.Nest - spawn); // start facing the nest they set out for
+            PickLane(agent);
             return agent;
         }
 
@@ -210,11 +226,41 @@ namespace DinoHunt.Core
 
         private void SpawnRaptors()
         {
+            if (_points.RaptorHides.Length > 0)
+            {
+                SpawnRaptorsInHiding();
+                return;
+            }
+
             for (int i = 0; i < Config.raptorCount; i++)
             {
                 float ang = Config.raptorCount <= 1 ? 0f : (i / (float)Config.raptorCount) * Mathf.PI * 2f;
                 Vector3 spawn = _points.Nest + new Vector3(Mathf.Cos(ang) * _points.NestRadius, 0f, Mathf.Sin(ang) * _points.NestRadius);
                 _raptors.Add(new Raptor(i, spawn, Config.raptorHealth, Rng.Fork()));
+            }
+        }
+
+        /// <summary>
+        /// Each raptor picks a free lair with its own RNG, so where they wait changes every match and
+        /// an odd raptor out never favours the same team. Lairs are shared only once all are taken.
+        /// </summary>
+        private void SpawnRaptorsInHiding()
+        {
+            var free = new List<int>();
+            for (int i = 0; i < Config.raptorCount; i++)
+            {
+                if (free.Count == 0)
+                    for (int h = 0; h < _points.RaptorHides.Length; h++) free.Add(h);
+
+                var raptor = new Raptor(i, Vector3.zero, Config.raptorHealth, Rng.Fork());
+                int pick = raptor.Rng.NextInt(0, free.Count);
+                raptor.HideIndex = free[pick];
+                free.RemoveAt(pick);
+
+                RaptorHide hide = _points.RaptorHides[raptor.HideIndex];
+                raptor.Position = hide.Position;
+                raptor.Facing = hide.Facing;
+                _raptors.Add(raptor);
             }
         }
 
@@ -227,8 +273,16 @@ namespace DinoHunt.Core
             agent.Weapon.Tick(Config.fixedDeltaTime);
             UpdatePerceptionCallouts(agent);
 
-            Decision d = _brain.Decide(agent, _world);
+            Decision d = AsRival(agent, AsTeammate(agent, _brain.Decide(agent, _world)));
             SetIntent(agent, d.Intent);
+            agent.Doing = d.Type;
+            if (d.Type == ActionType.Retreat) agent.RetreatedFor += Config.fixedDeltaTime;
+
+            if (d.Type == ActionType.Manual)
+            {
+                StepPlayer(agent, d.Command);
+                return;
+            }
 
             // Engage and Intercept differ in why they were chosen, not in how they execute:
             // close to weapon range, then hold and fire.
@@ -237,7 +291,7 @@ namespace DinoHunt.Core
                 Agent t = d.TargetEnemy;
                 float range = agent.Weapon.Active.range;
                 bool inRange = (t.Position - agent.Position).sqrMagnitude <= range * range
-                               && _los.CanSee(agent.Position + Vector3.up * EyeHeight, t.Position + Vector3.up * EyeHeight);
+                               && _los.CanSee(_points.Eye(agent.Position), _points.Eye(t.Position));
 
                 if (inRange)
                 {
@@ -258,7 +312,7 @@ namespace DinoHunt.Core
                 Raptor r = d.TargetRaptor;
                 float range = agent.Weapon.Active.range;
                 bool inRange = (r.Position - agent.Position).sqrMagnitude <= range * range
-                               && _los.CanSee(agent.Position + Vector3.up * EyeHeight, r.Position + Vector3.up * EyeHeight);
+                               && _los.CanSee(_points.Eye(agent.Position), _points.Eye(r.Position));
 
                 if (inRange)
                 {
@@ -274,9 +328,50 @@ namespace DinoHunt.Core
                 return;
             }
 
+            if (d.Type == ActionType.GrabEgg && WaitsForTeam(agent))
+            {
+                UpdateEggInteractions(agent);
+                return;
+            }
+
             // Movement-based actions (Grab / Deliver / Retreat / Flee / Regroup / Hold).
-            MoveTo(agent, d.Destination);
+            MoveTo(agent, AlongLane(agent, d));
             UpdateEggInteractions(agent);
+        }
+
+        // ---- lanes ----
+
+        /// <summary>A fresh way in for every trip, from the soldier's own RNG. Maps without lanes draw nothing.</summary>
+        private void PickLane(Agent agent)
+        {
+            if (_points.Lanes.Length > 0) agent.Lane = agent.Rng.NextInt(0, _points.Lanes.Length);
+        }
+
+        /// <summary>
+        /// Going to or from the nest, head for the next waypoint of the soldier's lane instead. Which one
+        /// is next depends only on how far out the soldier is, so one that was chased off its lane picks
+        /// it up again from wherever it ended up.
+        /// </summary>
+        private Vector3 AlongLane(Agent agent, Decision d)
+        {
+            const float Passed = 3f;
+            if (agent.Lane < 0 || (d.Type != ActionType.GrabEgg && d.Type != ActionType.DeliverEgg)) return d.Destination;
+
+            Vector3[] lane = _points.Lanes[agent.Lane];
+            float side = (agent.Team == Team.Blue ? _points.BlueBase : _points.RedBase).x < _points.Nest.x ? -1f : 1f;
+            float outward = agent.Position.x * side; // distance out from the nest on the soldier's own side
+
+            if (d.Type == ActionType.GrabEgg)
+            {
+                for (int i = 0; i < lane.Length; i++)
+                    if (-lane[i].x < outward - Passed) return new Vector3(-lane[i].x * side, 0f, lane[i].z);
+            }
+            else
+            {
+                for (int i = lane.Length - 1; i >= 0; i--)
+                    if (-lane[i].x > outward + Passed) return new Vector3(-lane[i].x * side, 0f, lane[i].z);
+            }
+            return d.Destination;
         }
 
         private void MoveTo(Agent agent, Vector3 destination)
@@ -334,7 +429,13 @@ namespace DinoHunt.Core
                 Say(agent, "raptor_spotted", raptor.Position);
             agent.CalledOutRaptor = seesRaptor;
 
-            Egg dropped = Config.calloutEgg ? _world.NearestVisibleDroppedEgg(agent, out _) : null;
+            Egg seen = _world.NearestVisibleDroppedEgg(agent, out _);
+            if (seen != null) // its own eyes count for as much as a teammate's word
+            {
+                agent.HeardEggPos = seen.Position;
+                agent.HeardEggAt = Clock.Time;
+            }
+            Egg dropped = Config.calloutEgg ? seen : null;
             int droppedId = dropped != null ? dropped.Id : -1;
             if (dropped != null && agent.CalledOutDroppedEggId != droppedId && TeamMaySay(agent, "egg"))
             {
@@ -409,14 +510,17 @@ namespace DinoHunt.Core
 
         private void TryShoot(Agent shooter, Agent target)
         {
+            KeepAimAt(shooter, target);
             WeaponSpec spec = shooter.Weapon.Fire();
             if (spec == null) return; // cooling down or forced to reload this tick
 
+            bool hit = Hits(shooter, target.Position, target.Pace, false);
             Log.ShotFired(shooter, spec.name, target);
-            ShotFired?.Invoke(shooter.Position, target.Position); // view-only tracer hook
+            ShotFired?.Invoke(shooter.Position, hit ? target.Position : Beside(shooter, target.Position)); // view-only tracer hook
             _lastGunfirePos = shooter.Position;                   // raptors aggro on nearby gunfire
             _lastGunfireTime = Clock.Time;
-            // Queued, not applied: see _pendingDamage. Perfect aim — range and LOS already confirmed.
+            if (!hit) return;
+            // Queued, not applied: see _pendingDamage. Range and LOS already confirmed.
             _pendingDamage.Add(new PendingDamage
             {
                 Target = target, Amount = spec.damage, AttackerId = AgentId(shooter),
@@ -430,21 +534,24 @@ namespace DinoHunt.Core
             for (int i = 0; i < _pendingDamage.Count; i++)
             {
                 PendingDamage d = _pendingDamage[i];
-                ApplyDamage(d.Target, d.Amount, d.AttackerId, d.Cause, d.Weapon, d.Attacker);
+                if (d.Target.IsAlive && d.Attacker != null) Hurt?.Invoke(d.Target, d.Attacker.Position, null);
+                ApplyDamage(d.Target, d.Amount * (IsPerson(d.Attacker) ? 1f : ThroughVest(d.Target)), d.AttackerId, d.Cause, d.Weapon, d.Attacker);
             }
             _pendingDamage.Clear();
         }
 
         private void TryShootRaptor(Agent shooter, Raptor target)
         {
+            KeepAimAt(shooter, target);
             WeaponSpec spec = shooter.Weapon.Fire();
             if (spec == null) return; // cooling down or forced to reload this tick
 
+            bool hit = Hits(shooter, target.Position, 0f, true);
             Log.ShotFired(shooter, spec.name, target.LogId);
-            ShotFired?.Invoke(shooter.Position, target.Position); // view-only tracer hook
+            ShotFired?.Invoke(shooter.Position, hit ? target.Position : Beside(shooter, target.Position)); // view-only tracer hook
             _lastGunfirePos = shooter.Position;                   // shooting a raptor is still gunfire — may wake others
             _lastGunfireTime = Clock.Time;
-            ApplyRaptorDamage(target, spec.damage, shooter);
+            if (hit) ApplyRaptorDamage(target, spec.damage, shooter);
         }
 
         private void ApplyRaptorDamage(Raptor target, float amount, Agent attacker)
@@ -454,7 +561,9 @@ namespace DinoHunt.Core
             target.Health -= amount;
             target.LastAttacker = attacker;            // low-priority "whoever last hurt it" aggro (GDD §8.3 #4)
             target.LastAttackerTime = Clock.Time;
+            RaptorHurt?.Invoke(target, attacker.Position);
             Log.RaptorDamage(target, amount, AgentId(attacker), Mathf.Max(0f, target.Health));
+            if (target.Health > 0f) PackmateHurt(target, amount, attacker);
 
             if (target.Health <= 0f)
             {
@@ -472,6 +581,7 @@ namespace DinoHunt.Core
 
         private void ApplyDamage(Agent target, float amount, string attackerId, string cause, string weapon, Agent attacker = null)
         {
+            target.RetreatedFor = 0f;
             if (!target.IsAlive) return;
 
             target.Health -= amount;
@@ -484,7 +594,7 @@ namespace DinoHunt.Core
 
                 // Enemy kill drops the egg where it falls; a raptor kill drags it back to the nest.
                 if (cause == "raptor") ReturnEggToNest(target);
-                else DropEggOnDeath(target);
+                else DropEgg(target);
 
                 Log.Death(target, cause, attackerId, weapon, carried);
                 SetIntent(target, "down");
@@ -518,29 +628,20 @@ namespace DinoHunt.Core
             float dt = Config.fixedDeltaTime;
             if (r.AttackCooldown > 0f) r.AttackCooldown -= dt;
 
-            // Drop a dead or out-of-sight target (give-up timer).
-            if (r.Target != null)
+            ForgetLostPrey(r, dt);
+            if (r == PlayedRaptor)
             {
-                if (!r.Target.IsAlive)
-                {
-                    r.Target = null;
-                }
-                else if (CanRaptorSense(r, r.Target))
-                {
-                    r.LostSightTimer = 0f;
-                }
-                else
-                {
-                    r.LostSightTimer += dt;
-                    if (r.LostSightTimer >= Config.raptorGiveUpSeconds) r.Target = null;
-                }
+                StepPlayedRaptor(r, _person.NextCommand());
+                return;
             }
 
             // Leash: too far from the nest -> abandon the hunt and head back.
-            if (Vector3.Distance(r.Position, _points.Nest) > Config.raptorLeashDistance)
+            if (Vector3.Distance(r.Position, Territory(r)) > Config.raptorLeashDistance + 0.5f) // it may stand right at the end of it
                 r.Target = null;
 
-            if (r.Target == null)
+            if (Pack && StepPackmate(r)) return;
+
+            if (r.Target == null && !Pack)
             {
                 Agent prey = AcquireRaptorTarget(r);
                 if (prey != null)
@@ -549,9 +650,7 @@ namespace DinoHunt.Core
                     r.LostSightTimer = 0f;
                     r.State = RaptorState.Hunting;
                     ClaimApproachArc(r, prey);
-                    Log.RaptorAggro(r, prey);
-                    Log.RaptorScreech(r); // the theft can't be quiet — announces across the sector
-                    _world.RaiseRaptorAlert(r.Position, Clock.Time, Config.raptorAlertSeconds, Config.raptorAlertRadius); // sound: bounded in time and earshot, not blocked by facing/cover
+                    ScreamAt(r, prey);
                 }
             }
 
@@ -564,6 +663,7 @@ namespace DinoHunt.Core
 
                 if (d <= Config.clawRange)
                 {
+                    r.Committed = true; // within reach of its prey, it is done hiding
                     if (r.AttackCooldown <= 0f)
                     {
                         r.AttackCooldown = Config.raptorAttackInterval;
@@ -572,12 +672,30 @@ namespace DinoHunt.Core
                 }
                 else
                 {
-                    MoveRaptor(r, PackApproachPoint(r));
+                    MoveRaptor(r, Pack ? PackPoint(r) : PackApproachPoint(r));
+                    LieAlongCover(r);
                 }
                 return;
             }
 
-            // No prey: return to the nest, then idle.
+            // No prey: slip back behind cover and lie in wait.
+            if (r.HideIndex >= 0)
+            {
+                RaptorHide hide = _points.RaptorHides[r.HideIndex];
+                if ((r.Position - hide.Position).sqrMagnitude > 0.25f) // half a unit: a NavMesh path can end just short
+                {
+                    r.State = RaptorState.Returning;
+                    MoveRaptor(r, hide.Position);
+                }
+                else
+                {
+                    r.State = RaptorState.Idle;
+                    r.Facing = hide.Facing;
+                }
+                return;
+            }
+
+            // An arena without cover: return to the nest, then idle.
             float distNest = Vector3.Distance(r.Position, _points.Nest);
             if (distNest > _points.NestRadius)
             {
@@ -588,6 +706,38 @@ namespace DinoHunt.Core
             {
                 r.State = RaptorState.Idle;
             }
+        }
+
+        /// <summary>Drop a dead or out-of-sight target (give-up timer).</summary>
+        private void ForgetLostPrey(Raptor r, float dt)
+        {
+            if (r.Target == null) return;
+            if (!r.Target.IsAlive)
+            {
+                r.Target = null;
+            }
+            else if (CanRaptorSense(r, r.Target) && WithinReach(r, r.Target))
+            {
+                r.LostSightTimer = 0f;
+            }
+            else
+            {
+                r.LostSightTimer += dt;
+                if (r.LostSightTimer >= Config.raptorGiveUpSeconds) r.Target = null;
+            }
+        }
+
+        /// <summary>A hunt begins, and it can't be quiet: every soldier in earshot knows.</summary>
+        private void ScreamAt(Raptor r, Agent prey)
+        {
+            Log.RaptorAggro(r, prey);
+            Screech(r);
+        }
+
+        private void Screech(Raptor r)
+        {
+            Log.RaptorScreech(r);
+            _world.RaiseRaptorAlert(r.Position, Clock.Time, Config.raptorAlertSeconds, Config.raptorAlertRadius); // sound: bounded in time and earshot, not blocked by facing/cover
         }
 
         // ---- pack behaviour (GDD §8.5) ----
@@ -613,6 +763,9 @@ namespace DinoHunt.Core
             claimant.ApproachAngle = sharing * spread + jitter;
 
             claimant.Committed = false;
+            claimant.StalkIndex = -1;
+            claimant.HuntStartTime = Clock.Time;
+            claimant.NextStalkCheck = Clock.Time;
             claimant.CommitTime = Clock.Time + Config.packCommitDelay
                                 + claimant.Rng.NextFloat(-Config.packCommitJitter, Config.packCommitJitter);
         }
@@ -624,8 +777,83 @@ namespace DinoHunt.Core
             if (!r.Committed && Clock.Time >= r.CommitTime) r.Committed = true;
             if (r.Committed) return r.Target.Position;
 
-            // Long patient nothing, then sudden total commitment — hold station on the arc for now.
+            // Long patient nothing, then sudden total commitment.
+            if (_points.StalkPoints.Length > 0) return StalkPoint(r);
+
+            // No cover to use: hold station on the claimed arc for now.
             return r.Target.Position + new Vector3(Mathf.Cos(r.ApproachAngle), 0f, Mathf.Sin(r.ApproachAngle)) * Config.packEncircleRadius;
+        }
+
+        /// <summary>
+        /// Creep from cover to cover until it is time to charge. Closing to pounce range or being shot
+        /// ends the stalk early: once it is that close, or found out, hiding gains nothing.
+        /// </summary>
+        private Vector3 StalkPoint(Raptor r)
+        {
+            Vector3 prey = r.Target.Position;
+            bool close = (prey - r.Position).sqrMagnitude <= Config.raptorPounceRange * Config.raptorPounceRange;
+            if (close || r.LastAttackerTime >= r.HuntStartTime)
+            {
+                r.Committed = true;
+                return prey;
+            }
+
+            if (Clock.Time >= r.NextStalkCheck)
+            {
+                r.NextStalkCheck = Clock.Time + Config.stalkCheckInterval;
+                r.StalkIndex = BestStalkPoint(r, prey);
+            }
+            return _points.StalkPoints[r.StalkIndex].Position;
+        }
+
+        /// <summary>A stalking raptor that has reached its cover lies along it. Facing the prey instead
+        /// would push its head through the wall it is hiding behind.</summary>
+        private void LieAlongCover(Raptor r)
+        {
+            if (r.Committed || r.StalkIndex < 0) return;
+            RaptorHide spot = _points.StalkPoints[r.StalkIndex];
+            if ((r.Position - spot.Position).sqrMagnitude <= 0.25f) r.Facing = spot.Facing;
+        }
+
+        /// <summary>
+        /// The cover nearest the prey, preferring spots it cannot see and that no packmate has claimed.
+        /// Hidden always beats exposed; the raptor's own walk only breaks near ties.
+        /// </summary>
+        private int BestStalkPoint(Raptor r, Vector3 prey)
+        {
+            int best = 0;
+            float bestScore = float.NegativeInfinity;
+            for (int i = 0; i < _points.StalkPoints.Length; i++)
+            {
+                Vector3 spot = _points.StalkPoints[i].Position;
+                if (Vector3.Distance(spot, Territory(r)) > Config.raptorLeashDistance) continue;
+                float score = -Vector3.Distance(spot, prey) - Vector3.Distance(spot, r.Position) * 0.5f;
+                if (!_los.CanSee(_points.Eye(prey), _points.Eye(spot))) score += 1000f;
+                if (ClaimedByPackmate(r, i)) score -= 2000f;
+                if (score > bestScore) { bestScore = score; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// The middle of the ground a raptor keeps to. That is the nest, except for a raptor whose lair is
+        /// too far out to guard it: that one owns the ground around its lair, with the same leash.
+        /// </summary>
+        private Vector3 Territory(Raptor r)
+        {
+            if (r.HideIndex < 0) return _points.Nest;
+            Vector3 lair = _points.RaptorHides[r.HideIndex].Position;
+            return Vector3.Distance(lair, _points.Nest) > Config.raptorLeashDistance * 0.75f ? lair : _points.Nest;
+        }
+
+        private bool ClaimedByPackmate(Raptor r, int stalkIndex)
+        {
+            for (int i = 0; i < _raptors.Count; i++)
+            {
+                Raptor o = _raptors[i];
+                if (o != r && o.IsAlive && o.Target != null && !o.Committed && o.StalkIndex == stalkIndex) return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -649,7 +877,16 @@ namespace DinoHunt.Core
             if (sq <= scent * scent) return true;
 
             if (sq > Config.raptorSightRange * Config.raptorSightRange) return false;
-            return _los.CanSee(r.Position + Vector3.up * EyeHeight, a.Position + Vector3.up * EyeHeight);
+            return _los.CanSee(_points.Eye(r.Position), _points.Eye(a.Position));
+        }
+
+        /// <summary>Whether a raptor could bite an agent where it stands without breaking its leash. Prey beyond
+        /// that is not worth a hunt: the raptor would only stand at the end of the leash and scream.</summary>
+        private bool WithinReach(Raptor r, Agent a)
+        {
+            float reach = Config.raptorLeashDistance + Config.clawRange;
+            Vector3 d = a.Position - Territory(r); d.y = 0f;
+            return d.sqrMagnitude <= reach * reach;
         }
 
         private Agent AcquireRaptorTarget(Raptor r)
@@ -663,9 +900,9 @@ namespace DinoHunt.Core
             for (int i = 0; i < _agents.Count; i++)
             {
                 Agent a = _agents[i];
-                if (!a.IsAlive) continue;
+                if (!a.IsAlive || !WithinReach(r, a)) continue;
 
-                bool nearNest = (a.Position - _points.Nest).sqrMagnitude <= Config.raptorAggroRadius * Config.raptorAggroRadius;
+                bool nearNest = (a.Position - Territory(r)).sqrMagnitude <= Config.raptorAggroRadius * Config.raptorAggroRadius;
                 bool inSight = CanRaptorSense(r, a);
                 if (!nearNest && !inSight && !gunfireAlert) continue;
                 if (gunfireAlert && !inSight && !nearNest) continue; // noise draws it, but it still needs the prey reachable-ish
@@ -701,7 +938,9 @@ namespace DinoHunt.Core
                     r.Path.Add(dest); // fallback: straight line
             }
 
-            float budget = Config.raptorSpeed * Config.fixedDeltaTime;
+            // Only the final rush at living prey is fast; stalking and walking home are not.
+            bool charging = (r.Target != null && r.Committed || Clock.Time < r.BackOffUntil) && _points.StalkPoints.Length > 0;
+            float budget = (charging ? Config.raptorChargeSpeed : Config.raptorSpeed) * Config.fixedDeltaTime;
             Vector3 next = r.Position;
             int guard = r.Path.Count + 1;
             while (budget > 0f && r.HasPath && guard-- > 0)
@@ -722,18 +961,27 @@ namespace DinoHunt.Core
                 }
             }
 
-            // Clamp to the leash sphere around the nest.
-            Vector3 fromNest = next - _points.Nest; fromNest.y = 0f;
-            if (fromNest.magnitude > Config.raptorLeashDistance)
-                next = _points.Nest + fromNest.normalized * Config.raptorLeashDistance;
+            r.Position = OnItsLeash(r, next);
+        }
 
-            r.Position = next;
+        /// <summary>Clamp a step to the leash around the raptor's territory.</summary>
+        private Vector3 OnItsLeash(Raptor r, Vector3 next)
+        {
+            Vector3 centre = Territory(r), fromCentre = next - centre; fromCentre.y = 0f;
+            if (fromCentre.magnitude > Config.raptorLeashDistance)
+            {
+                next = centre + fromCentre.normalized * Config.raptorLeashDistance;
+                if (_ground != null && !_ground.IsClear(r.Position, next)) next = r.Position; // not sideways through a wall
+            }
+            return next;
         }
 
         private void RaptorAttack(Raptor r, Agent target)
         {
             r.Facing = Flatten(target.Position - r.Position);
-            ApplyDamage(target, Config.clawDamage, r.LogId, "raptor", "claw");
+            Hurt?.Invoke(target, r.Position, r);
+            ApplyDamage(target, BiteAt(target), r.LogId, "raptor", "claw");
+            if (Pack && !target.IsAlive) PackFeeds(r);
         }
 
         // ---- eggs ----
@@ -742,21 +990,15 @@ namespace DinoHunt.Core
         {
             if (agent.CarriedEgg != null)
             {
-                Vector3 ownBase = agent.Team == Team.Blue ? _points.BlueBase : _points.RedBase;
-                if ((agent.Position - ownBase).sqrMagnitude <= _points.DeliveryRadius * _points.DeliveryRadius)
-                {
-                    agent.DeliveryTimer += Config.fixedDeltaTime;
-                    if (agent.DeliveryTimer >= Config.deliverySeconds)
-                        DeliverEgg(agent);
-                }
-                else
-                {
-                    agent.DeliveryTimer = 0f;
-                }
+                BankEgg(agent);
                 return;
             }
 
             agent.DeliveryTimer = 0f;
+
+            // Standing where an egg was reported settles it: it is picked up below, or it is gone.
+            if ((agent.Position - agent.HeardEggPos).sqrMagnitude <= Config.pickupRadius * Config.pickupRadius)
+                agent.HeardEggAt = double.NegativeInfinity;
 
             // Grab from the nest.
             if ((agent.Position - _points.Nest).sqrMagnitude <= Config.grabRadius * Config.grabRadius)
@@ -768,6 +1010,22 @@ namespace DinoHunt.Core
             // Opportunistically pick up a dropped egg you pass close to.
             Egg dropped = NearestEgg(EggState.Dropped, agent.Position, Config.pickupRadius);
             if (dropped != null) GrabEgg(agent, dropped);
+        }
+
+        /// <summary>Carrying: count the seconds spent at the own base, and hand the egg in when they are up.</summary>
+        private void BankEgg(Agent agent)
+        {
+            Vector3 ownBase = agent.Team == Team.Blue ? _points.BlueBase : _points.RedBase;
+            if ((agent.Position - ownBase).sqrMagnitude <= _points.DeliveryRadius * _points.DeliveryRadius)
+            {
+                agent.DeliveryTimer += Config.fixedDeltaTime;
+                if (agent.DeliveryTimer >= Config.deliverySeconds)
+                    DeliverEgg(agent);
+            }
+            else
+            {
+                agent.DeliveryTimer = 0f;
+            }
         }
 
         private void GrabEgg(Agent agent, Egg egg)
@@ -802,12 +1060,15 @@ namespace DinoHunt.Core
             agent.DeliveryTimer = 0f;
 
             agent.Health = Config.agentHealth; // delivery is the only heal in the game
+            PickLane(agent);
+            agent.GoneIn = false; // the next trip starts with the team again
+            agent.WaitedForTeam = 0f;
 
             Log.EggDelivered(agent, egg, egg.Stolen);
             CheckAllEggsDelivered();
         }
 
-        private void DropEggOnDeath(Agent victim)
+        private void DropEgg(Agent victim)
         {
             Egg egg = victim.CarriedEgg;
             if (egg == null) return;
@@ -918,7 +1179,7 @@ namespace DinoHunt.Core
         /// </summary>
         private void ResolveSeparation()
         {
-            float minSep = Config.agentSeparation;
+            float minSep = _bodySpacing;
             if (minSep <= 0f) return;
             float minSq = minSep * minSep;
 
@@ -941,8 +1202,8 @@ namespace DinoHunt.Core
 
                     float dist = d.magnitude;
                     Vector3 push = (d / dist) * ((minSep - dist) * 0.5f);
-                    a.Position -= push;
-                    b.Position += push;
+                    if (_ground == null || _ground.IsClear(a.Position, a.Position - push)) a.Position -= push;
+                    if (_ground == null || _ground.IsClear(b.Position, b.Position + push)) b.Position += push;
                 }
             }
         }
@@ -950,6 +1211,7 @@ namespace DinoHunt.Core
         private void MoveAlongPath(Agent agent)
         {
             float speed = agent.CarriedEgg != null ? agent.Speed * Config.carrySpeedMultiplier : agent.Speed;
+            if (GoesCarefully(agent)) speed *= Config.carefulSpeed;
             float budget = speed * Config.fixedDeltaTime;
 
             int guard = agent.Path.Count + 1;
@@ -962,7 +1224,8 @@ namespace DinoHunt.Core
                 // A corner on the way counts as passed once within body spacing of it. Demanding the exact
                 // point froze whole teams: teammates sharing a corner push each other off it forever.
                 bool lastCorner = agent.PathIndex == agent.Path.Count - 1;
-                if (!lastCorner && dist <= Config.agentSeparation)
+                if (!lastCorner && dist <= _bodySpacing
+                    && (_ground == null || _ground.IsClear(agent.Position, agent.Path[agent.PathIndex + 1]))) // not through a door frame
                 {
                     agent.PathIndex++;
                     continue;
@@ -1019,10 +1282,9 @@ namespace DinoHunt.Core
             }
 
             double t = Clock.Time;
-            float timeLeft = Config.matchTimerSeconds - (float)t;
+            float timeLeft = TimeLimit - (float)t;
             int blueDelivered = DeliveredCount(Team.Blue);
             int redDelivered = DeliveredCount(Team.Red);
-            string matchId = "m_" + Config.seed;
 
             for (int i = 0; i < _agents.Count; i++)
             {
@@ -1037,7 +1299,7 @@ namespace DinoHunt.Core
                 var inv = CultureInfo.InvariantCulture;
                 _snapshotRow.Clear();
                 _snapshotRow.Append(t.ToString("0.###", inv)).Append(',')
-                    .Append(matchId).Append(',')
+                    .Append(_matchId).Append(',')
                     .Append(TeamName(a)).Append('_').Append(a.Id).Append(',')
                     .Append(TeamName(a)).Append(',')
                     .Append(a.Position.x.ToString("0.##", inv)).Append(',')

@@ -36,7 +36,7 @@ namespace DinoHunt.Tests
         [Test]
         public void Spawns_TwoAgentsPerTeam_AtCorrectBases()
         {
-            var sim = new Simulation(new MatchConfig { raptorCount = 0,seed = 1, teamSize = 2 }, Points(), new StraightPathfinder(), new NeverSee(), brain: new StubBrain());
+            var sim = new Simulation(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 1, teamSize = 2 }, Points(), new StraightPathfinder(), new NeverSee(), brain: new StubBrain());
             Assert.AreEqual(4, sim.Agents.Count);
             Assert.AreEqual(2, CountTeam(sim, Team.Blue));
             Assert.AreEqual(2, CountTeam(sim, Team.Red));
@@ -45,7 +45,7 @@ namespace DinoHunt.Tests
         [Test]
         public void Agent_MovesFromSpawn_WhenStepped()
         {
-            var sim = new Simulation(new MatchConfig { raptorCount = 0,seed = 5, teamSize = 1, agentSpeed = 6f }, Points(), new StraightPathfinder(), new NeverSee(), brain: new StubBrain());
+            var sim = new Simulation(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 5, teamSize = 1, agentSpeed = 6f }, Points(), new StraightPathfinder(), new NeverSee(), brain: new StubBrain());
             sim.Start();
             var agent = sim.Agents[0];
             Vector3 spawn = agent.Position;
@@ -60,7 +60,7 @@ namespace DinoHunt.Tests
         [Test]
         public void Movement_NeverExceedsSpeedTimesDt_PerStep()
         {
-            var config = new MatchConfig { raptorCount = 0,seed = 9, teamSize = 2, agentSpeed = 6f, fixedDeltaTime = 1f / 60f };
+            var config = new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 9, teamSize = 2, agentSpeed = 6f, fixedDeltaTime = 1f / 60f };
             var sim = new Simulation(config, Points(), new StraightPathfinder(), new NeverSee(), brain: new StubBrain());
             sim.Start();
 
@@ -83,8 +83,8 @@ namespace DinoHunt.Tests
         [Test]
         public void SameSeed_ProducesIdenticalAgentTrajectories()
         {
-            var a = new Simulation(new MatchConfig { raptorCount = 0,seed = 4242, teamSize = 2 }, Points(), new StraightPathfinder(), new NeverSee(), brain: new StubBrain());
-            var b = new Simulation(new MatchConfig { raptorCount = 0,seed = 4242, teamSize = 2 }, Points(), new StraightPathfinder(), new NeverSee(), brain: new StubBrain());
+            var a = new Simulation(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 4242, teamSize = 2 }, Points(), new StraightPathfinder(), new NeverSee(), brain: new StubBrain());
+            var b = new Simulation(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 4242, teamSize = 2 }, Points(), new StraightPathfinder(), new NeverSee(), brain: new StubBrain());
             a.Start();
             b.Start();
 
@@ -123,7 +123,7 @@ namespace DinoHunt.Tests
         public void ATeamSharingACorner_DoesNotJamOnIt()
         {
             var goal = new Vector3(300f, 0f, 0f);
-            var config = new MatchConfig { raptorCount = 0, eggCount = 0, seed = 1, teamSize = 5 };
+            var config = new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0, eggCount = 0, seed = 1, teamSize = 5 };
             var sim = new Simulation(config, Points(), new SharedCornerPathfinder(), new NeverSee(), brain: new WalkTo { Goal = goal });
             sim.Start();
             // Remember who got there: this pathfinder sends anyone standing at the goal round again.

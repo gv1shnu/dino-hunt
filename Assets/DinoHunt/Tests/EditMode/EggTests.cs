@@ -77,7 +77,7 @@ namespace DinoHunt.Tests
         [Test]
         public void Agent_GrabsEggFromNest()
         {
-            var sim = new Simulation(new MatchConfig { raptorCount = 0,seed = 1, teamSize = 1 },
+            var sim = new Simulation(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 1, teamSize = 1 },
                 Points(new Vector3(-10, 0, 0), new Vector3(200, 0, 0)), new StraightPathfinder(), new NeverSee(), null, brain: new StubBrain());
             sim.Start();
             for (int i = 0; i < 300; i++) sim.Step();
@@ -89,7 +89,7 @@ namespace DinoHunt.Tests
         [Test]
         public void Carrying_SlowsMovementToPenaltySpeed()
         {
-            var config = new MatchConfig { raptorCount = 0,seed = 1, teamSize = 1, agentSpeed = 9f, fixedDeltaTime = 1f / 60f, carrySpeedMultiplier = 0.65f };
+            var config = new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 1, teamSize = 1, agentSpeed = 9f, fixedDeltaTime = 1f / 60f, carrySpeedMultiplier = 0.65f };
             var sim = new Simulation(config, Points(new Vector3(-30, 0, 0), new Vector3(200, 0, 0)), new StraightPathfinder(), new NeverSee(), null, brain: new StubBrain());
             sim.Start();
 
@@ -119,7 +119,7 @@ namespace DinoHunt.Tests
         public void Delivery_HealsCarrierToFull_AndLogsDelivered()
         {
             var sink = new InMemoryEventSink();
-            var sim = new Simulation(new MatchConfig { raptorCount = 0,seed = 1, teamSize = 1, eggCount = 5, agentHealth = 100f },
+            var sim = new Simulation(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 1, teamSize = 1, eggCount = 5, agentHealth = 100f },
                 Points(new Vector3(-30, 0, 0), new Vector3(200, 0, 0)), new StraightPathfinder(), new NeverSee(), sink, brain: new StubBrain());
             sim.Start();
             sim.Agents[0].Health = 5f; // wounded on the way in
@@ -134,7 +134,7 @@ namespace DinoHunt.Tests
         public void AllEggsDelivered_EndsMatch()
         {
             var sink = new InMemoryEventSink();
-            var sim = new Simulation(new MatchConfig { raptorCount = 0,seed = 1, teamSize = 1, eggCount = 1 },
+            var sim = new Simulation(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 1, teamSize = 1, eggCount = 1 },
                 Points(new Vector3(-30, 0, 0), new Vector3(200, 0, 0)), new StraightPathfinder(), new NeverSee(), sink, brain: new StubBrain());
             sim.Start();
             for (int i = 0; i < 3000 && sim.IsRunning; i++) sim.Step();
@@ -151,7 +151,7 @@ namespace DinoHunt.Tests
         {
             var sink = new InMemoryEventSink();
             var los = new ToggleLineOfSight { On = false };
-            var config = new MatchConfig { raptorCount = 0,seed = 1, teamSize = 1, eggCount = 5, rifle = FastRifle() };
+            var config = new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 1, teamSize = 1, eggCount = 5, rifle = FastRifle() };
             var sim = new Simulation(config, Points(new Vector3(40, 0, 0), new Vector3(-60, 0, 0)), new StraightPathfinder(), los, sink, brain: new AmbushBrain());
             sim.Start();
 
@@ -173,7 +173,7 @@ namespace DinoHunt.Tests
         {
             var sink = new InMemoryEventSink();
             var los = new ToggleLineOfSight { On = false };
-            var config = new MatchConfig { raptorCount = 0,seed = 2, teamSize = 2, eggCount = 1, rifle = FastRifle() };
+            var config = new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = 2, teamSize = 2, eggCount = 1, rifle = FastRifle() };
             var sim = new Simulation(config, Points(new Vector3(40, 0, 0), new Vector3(-60, 0, 0)), new StraightPathfinder(), los, sink, brain: new AmbushBrain());
             sim.Start();
 
@@ -204,7 +204,7 @@ namespace DinoHunt.Tests
         private static Simulation MakeSkirmish(ulong seed, out InMemoryEventSink sink)
         {
             sink = new InMemoryEventSink();
-            return new Simulation(new MatchConfig { raptorCount = 0,seed = seed, teamSize = 2, eggCount = 5 },
+            return new Simulation(new MatchConfig { aim = AimSkill.Perfect, rallyRadius = 0f, carefulRadius = 0f, raptorCount = 0,seed = seed, teamSize = 2, eggCount = 5 },
                 Points(new Vector3(-40, 0, 0), new Vector3(40, 0, 0)), new StraightPathfinder(), new AlwaysVisibleLineOfSight(), sink, brain: new StubBrain());
         }
     }

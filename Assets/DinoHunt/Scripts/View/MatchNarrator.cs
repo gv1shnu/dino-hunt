@@ -1,6 +1,7 @@
+using System;
 using System.Collections.Generic;
-using DinoHunt.Batch;
 using DinoHunt.Logging;
+using DinoHunt.Sim;
 
 namespace DinoHunt.View
 {
@@ -8,7 +9,7 @@ namespace DinoHunt.View
     /// Turns the live event stream into readable text: per-team radio chatter and match commentary.
     /// A rule-based, event-driven reader of the event log (the M7 radio + M12 commentary systems in
     /// lightweight form). Pure presentation — it only reads events. Full perception-gated radio and
-    /// LLM commentary arrive at their milestones.
+    /// LLM commentary arrive at their milestones. One narrator tells one round.
     /// </summary>
     public sealed class MatchNarrator : IEventSink
     {
@@ -18,21 +19,16 @@ namespace DinoHunt.View
         public readonly List<string> RedRadio = new List<string>();
         public readonly List<string> Commentary = new List<string>();
 
+        /// <summary>A line just went out on a team's radio. Whoever shows it must show it to that team only.</summary>
+        public event Action<Team, string> Said;
+
         public int BlueEggs { get; private set; }
         public int RedEggs { get; private set; }
 
-        /// <summary>Winner once the match ends: "blue", "red", "raptors", or null for a draw.</summary>
+        /// <summary>Winner once the round ends: "blue", "red", "raptors", or null for a draw.</summary>
         public string Winner { get; private set; }
         public string EndReason { get; private set; }
         public bool MatchOver { get; private set; }
-
-        /// <summary>Full derived scoreboard, available once the match ends. Built from the log, never accumulated live.</summary>
-        public MatchResult FinalResult { get; private set; }
-
-        // The commentator needs the whole match, not just the last event, so every line is kept and
-        // the scoreboard is derived from all of them at the end — the same derivation the batch
-        // runner uses, so the on-screen numbers and the research numbers can never disagree.
-        private readonly List<string> _allLines = new List<string>();
 
         // The raptor re-aggros constantly (agents keep coming to the nest); throttle its chatter so
         // it doesn't bury egg/death events. The event log still records every screech.
@@ -48,7 +44,6 @@ namespace DinoHunt.View
         {
             string type = Field(line, "type");
             if (type == null) return;
-            _allLines.Add(line);
             _writeCount++;
 
             if ((type == "raptor_aggro" || type == "raptor_screech")
@@ -131,6 +126,17 @@ namespace DinoHunt.View
                         case "raptor_down":
                             Radio(actor, actor + ": raptor down!");
                             break;
+                        case "raptor_behind": Radio(actor, actor + ": raptor behind you!"); break;
+                        case "raptor_left": Radio(actor, actor + ": raptor, on your left!"); break;
+                        case "raptor_right": Radio(actor, actor + ": raptor, on your right!"); break;
+                        case "rival_behind": Radio(actor, actor + ": soldier behind you!"); break;
+                        case "rival_left": Radio(actor, actor + ": soldier on your left!"); break;
+                        case "rival_right": Radio(actor, actor + ": soldier on your right!"); break;
+                        case "will_follow": Radio(actor, actor + ": right behind you."); break;
+                        case "will_hold": Radio(actor, actor + ": holding here."); break;
+                        case "will_get_egg": Radio(actor, actor + ": going for an egg."); break;
+                        case "will_go_on": Radio(actor, actor + ": on our own, then."); break;
+                        case "cannot_get_egg": Radio(actor, actor + ": no egg that we know of."); break;
                     }
                     break;
                 }
@@ -139,7 +145,7 @@ namespace DinoHunt.View
                 {
                     string target = Field(line, "target");
                     _lastRaptorChatterAt = _writeCount;
-                    Radio(target, "raptor's locked onto " + target + "!");
+                    Say(Commentary, "A raptor has picked out " + target + "."); // the team learns it only when somebody sees it
                     break;
                 }
                 case "raptor_screech":
@@ -162,11 +168,10 @@ namespace DinoHunt.View
                     EndReason = Field(line, "reason");
                     Winner = Field(line, "winner");
                     MatchOver = true;
-                    FinalResult = MatchStats.Derive(_allLines, 0, 0);
 
                     Say(Commentary, WinnerLine(Winner, EndReason));
-                    Say(BlueRadio, Winner == "blue" ? "— that's the match. we take it. —" : "— match over. —");
-                    Say(RedRadio, Winner == "red" ? "— that's the match. we take it. —" : "— match over. —");
+                    Say(BlueRadio, Winner == "blue" ? "— that's the round. we take it. —" : "— round over. —");
+                    Say(RedRadio, Winner == "red" ? "— that's the round. we take it. —" : "— round over. —");
                     break;
                 }
             }
@@ -224,10 +229,11 @@ namespace DinoHunt.View
             else Say(BlueRadio, message);
         }
 
-        private static void Say(List<string> buffer, string message)
+        private void Say(List<string> buffer, string message)
         {
             if (buffer.Count > 0 && buffer[buffer.Count - 1] == message) return; // collapse consecutive duplicates
             buffer.Add(message);
+            if (buffer != Commentary) Said?.Invoke(buffer == BlueRadio ? Team.Blue : Team.Red, message);
             if (buffer.Count > MaxLines) buffer.RemoveAt(0);
         }
 
