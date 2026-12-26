@@ -77,6 +77,6 @@ A pull request to master builds the web, Windows and Mac versions. A push to mas
 
 - [Unity 6](https://unity.com) with its Universal Render Pipeline, Input System and uGUI packages, under Unity's own licences.
 - [Blender](https://www.blender.org) for the models, their skeletons and their movements.
-- TRELLIS by Microsoft (MIT licence) for the first shape of the soldier.
+- TRELLIS by Microsoft (MIT licence) for the first shape of the soldier and the raptor.
 - [GameCI](https://game.ci) (MIT licence) for the builds.
 - The raptor, the soldiers, the base, the sounds and the effects are made for this game. No asset packs.
