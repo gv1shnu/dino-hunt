@@ -32,8 +32,9 @@ jobs:
   build:
     name: Build ${{ matrix.target }}
     runs-on: ubuntu-latest
-    # A build normally takes well under an hour. Without a limit, one that hangs would use up six hours.
-    timeout-minutes: 60
+    # The first build of a platform starts from scratch and takes about 50 minutes; later ones reuse its Library.
+    # The limit stops one that hangs from running for six hours.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
