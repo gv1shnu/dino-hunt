@@ -52,14 +52,14 @@ namespace DinoHunt.Tests
         }
 
         [Test]
-        public void Raptor_AggrosAndScreeches_WhenAgentNearsNest()
+        public void LoneRaptor_NoticesAnAgentNearTheNest_AndScreechesWhenItCharges()
         {
             var sim = Sim(new MatchConfig { seed = 1, teamSize = 1, raptorCount = 1, eggCount = 0 }, new Vector3(-30f, 0f, 0f), out var sink);
             sim.Start();
-            for (int i = 0; i < 400 && sink.Count("raptor_aggro") == 0; i++) sim.Step();
+            for (int i = 0; i < 1500 && sink.Count("raptor_screech") == 0 && sim.IsRunning; i++) sim.Step();
 
             Assert.GreaterOrEqual(sink.Count("raptor_aggro"), 1, "the raptor should wake as an agent approaches the nest");
-            Assert.GreaterOrEqual(sink.Count("raptor_screech"), 1, "waking should screech");
+            Assert.GreaterOrEqual(sink.Count("raptor_screech"), 1, "nobody is charged in silence");
         }
 
         [Test]

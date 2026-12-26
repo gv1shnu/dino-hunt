@@ -32,7 +32,7 @@ namespace DinoHunt.Core
 
         [Header("Taking turns")]
         [Tooltip("How many charge at the same time.")]
-        public int chargersAtOnce = 2;
+        public int chargersAtOnce = 3;
         [Tooltip("Shortest time from one charge to the next, in seconds.")]
         public float betweenCharges = 1.1f;
         [Tooltip("After a kill the pack holds back this long, give or take half, unless an egg is being taken.")]

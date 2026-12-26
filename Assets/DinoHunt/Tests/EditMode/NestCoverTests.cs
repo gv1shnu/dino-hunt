@@ -22,6 +22,11 @@ namespace DinoHunt.Tests
             public bool CanSee(Vector3 from, Vector3 to) => false;
         }
 
+        private sealed class AlwaysSee : ILineOfSight
+        {
+            public bool CanSee(Vector3 from, Vector3 to) => true;
+        }
+
         private sealed class Arena
         {
             public ArenaLayout Layout;
@@ -369,8 +374,10 @@ namespace DinoHunt.Tests
         [Test]
         public void HuntingRaptor_StalksToCoverFirst_ThenChargesFaster()
         {
+            // It has to see its prey to hunt it, and nobody shoots at it: a raptor that is hurt turns away.
             var config = new MatchConfig { packCommitDelay = 3f, packCommitJitter = 0f };
-            var sim = Duel(new NeverSee(), new Vector3(-20f, 0f, 0f), config, out var sink);
+            config.pack.backOffHurt = float.PositiveInfinity;
+            var sim = Duel(new AlwaysSee(), new Vector3(-20f, 0f, 0f), config, out var sink);
             var raptor = sim.Raptors[0];
             raptor.Position = new Vector3(20f, 0f, 0f);
 
