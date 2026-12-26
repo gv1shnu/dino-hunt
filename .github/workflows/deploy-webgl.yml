@@ -42,6 +42,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Models and textures live in Git LFS. GitHub counts every LFS download against a monthly allowance,
+      # so they are kept between runs and only new or changed files are fetched.
+      - name: List LFS files
+        run: git lfs ls-files --long | cut -d ' ' -f1 | sort > .git/lfs-files
+
+      - name: Cache LFS files
+        uses: actions/cache@v6
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.git/lfs-files') }}
+          restore-keys: |
+            lfs-
+
+      - name: Fetch LFS files
+        run: git lfs pull
+
       # Caching Library/ turns a full asset reimport (the slowest part) into an incremental one.
       - name: Cache Library
         uses: actions/cache@v6
