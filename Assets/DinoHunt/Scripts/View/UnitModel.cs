@@ -6,13 +6,13 @@ using UnityEngine.Playables;
 namespace DinoHunt.View
 {
     /// <summary>
-    /// Inspector description of an art model for one unit type (soldier or raptor). Leaving
+    /// Inspector description of the raptor's art model. Leaving
     /// <see cref="prefab"/> empty keeps the greybox capsule, so the project runs with no art imported.
     /// </summary>
     [Serializable]
     public sealed class UnitModelSlot
     {
-        [Tooltip("Rigged model prefab (e.g. a Quaternius FBX). Empty = greybox capsule.")]
+        [Tooltip("Rigged model prefab. Empty = greybox capsule.")]
         public GameObject prefab;
 
         [Tooltip("Uniform scale applied to the model instance. Tune until it matches the capsule's footprint.")]
@@ -30,7 +30,7 @@ namespace DinoHunt.View
         [Tooltip("Looping run/walk clip.")]
         public AnimationClip move;
 
-        [Tooltip("One-shot action clip (raptor bite / soldier shoot). Optional.")]
+        [Tooltip("One-shot action clip (raptor bite). Optional.")]
         public AnimationClip action;
 
         [Tooltip("Looping slow, low walk, used below running speed. Optional: without it the move clip covers every speed.")]
@@ -60,17 +60,11 @@ namespace DinoHunt.View
         [Tooltip("World speed (units/s) at which the move clip plays at 1x. Faster/slower movement speeds the clip up/down.")]
         public float moveClipSpeed = 6f;
 
-        [Tooltip("Only material slots whose name contains this text get the team tint (e.g. the uniform). Empty = tint every slot.")]
-        public string tintMaterialFilter = "";
-
-        [Tooltip("Child objects to hide by exact name (e.g. the spare weapons a character pack bundles on the hand bone).")]
-        public string[] hideNodes = Array.Empty<string>();
-
         public bool HasModel => prefab != null;
     }
 
     /// <summary>
-    /// Runtime driver for an instantiated art model: strips physics, applies a team tint, and blends
+    /// Runtime driver for an instantiated art model: strips physics and blends
     /// idle, stalk, trot and move by speed, with one-shots (action, lunge, death) on top, in a tiny
     /// PlayableGraph (no AnimatorController asset needed).
     /// Pure presentation — reads positions the view already has and never touches the Simulation.
@@ -78,7 +72,6 @@ namespace DinoHunt.View
     public sealed class UnitModel : MonoBehaviour
     {
         private const float BlendRate = 8f, Ease = 0.12f;
-        private static readonly int GltfBaseColor = Shader.PropertyToID("baseColorFactor");
 
         private UnitModelSlot _slot;
         private float _clipSpeed, _stalkSpeed, _trotSpeed;
@@ -93,7 +86,7 @@ namespace DinoHunt.View
         private Vector3 _lastPos;
         private float _speed;
 
-        public static UnitModel Spawn(UnitModelSlot slot, Transform parent, Color? tint, float size = 1f)
+        public static UnitModel Spawn(UnitModelSlot slot, Transform parent, float size = 1f)
         {
             var go = Instantiate(slot.prefab, parent, false);
             go.name = "Model";
@@ -106,10 +99,6 @@ namespace DinoHunt.View
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) Destroy(c);
             foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) Destroy(rb);
 
-            if (slot.hideNodes != null && slot.hideNodes.Length > 0)
-                foreach (var t in go.GetComponentsInChildren<Transform>(true))
-                    if (Array.IndexOf(slot.hideNodes, t.name) >= 0) t.gameObject.SetActive(false);
-
             // A leap or a fall carries the body out of the box it was measured in, and it would vanish at the screen's edge.
             foreach (var skin in go.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -118,44 +107,12 @@ namespace DinoHunt.View
                 skin.localBounds = box;
             }
 
-            if (tint.HasValue) ApplyTint(go, tint.Value, slot.tintMaterialFilter);
-
             var model = go.AddComponent<UnitModel>();
             model._clipSpeed = slot.moveClipSpeed * size; // smaller legs cover less ground per stride
             model._stalkSpeed = slot.stalkClipSpeed * size;
             model._trotSpeed = slot.trotClipSpeed * size;
             model.Init(slot);
             return model;
-        }
-
-        private static void ApplyTint(GameObject go, Color tint, string filter)
-        {
-            var block = new MaterialPropertyBlock();
-            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-            {
-                var mats = r.sharedMaterials;
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    var m = mats[i];
-                    if (m == null) continue;
-                    if (!string.IsNullOrEmpty(filter) &&
-                        m.name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0) continue;
-
-                    // Multiply the slot's own color by the tint so texture detail survives.
-                    // glTFast shaders name their albedo "baseColorFactor"; URP/Standard use _BaseColor/_Color.
-                    Color baseColor = m.HasProperty(GltfBaseColor) ? m.GetColor(GltfBaseColor)
-                                    : m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor")
-                                    : m.HasProperty("_Color") ? m.GetColor("_Color") : Color.white;
-                    Color c = string.IsNullOrEmpty(filter) ? baseColor * tint : tint;
-                    c.a = baseColor.a;
-
-                    r.GetPropertyBlock(block, i);
-                    block.SetColor(GltfBaseColor, c);
-                    block.SetColor("_BaseColor", c);
-                    block.SetColor("_Color", c);
-                    r.SetPropertyBlock(block, i);
-                }
-            }
         }
 
         private void Init(UnitModelSlot slot)
@@ -203,7 +160,7 @@ namespace DinoHunt.View
             return p;
         }
 
-        /// <summary>Play the one-shot action clip (bite/shoot) over the locomotion blend. In the middle of a leap it waits for the landing.</summary>
+        /// <summary>Play the one-shot action clip (bite) over the locomotion blend. In the middle of a leap it waits for the landing.</summary>
         public void TriggerAction()
         {
             if (_playing == 1) _biteNext = true;

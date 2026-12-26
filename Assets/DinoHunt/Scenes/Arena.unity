@@ -151,6 +151,7 @@ MonoBehaviour:
   config:
     seed: 1
     fixedDeltaTime: 0.016666668
+    rounds: 3
     teamSize: 5
     personality:
       aggression: 0.5
@@ -223,6 +224,10 @@ MonoBehaviour:
     deliverySeconds: 2
     grabRadius: 10
     pickupRadius: 3
+    rallyRadius: 70
+    rallySeconds: 20
+    carefulRadius: 60
+    carefulSpeed: 0.5
     matchTimerSeconds: 900
     raptorCount: 5
     raptorHealth: 208
@@ -240,6 +245,9 @@ MonoBehaviour:
     packEncircleRadius: 22
     packCommitDelay: 6
     packCommitJitter: 3
+    raptorChargeSpeed: 22
+    raptorPounceRange: 14
+    stalkCheckInterval: 0.5
     raptorRetaliationSeconds: 3
     raptorRetaliationWeight: 15
     radioEnabled: 1
@@ -253,11 +261,18 @@ MonoBehaviour:
     calloutRepeatSuppressionSeconds: 8
     agentSightRange: 80
     agentFovDegrees: 140
+    sightMemorySeconds: 1.5
     raptorAlertSeconds: 6
     raptorAlertRadius: 260
     logStateSnapshots: 0
     snapshotIntervalTicks: 6
     agentHealth: 100
+    aim:
+      halfRange: 40
+      firstShots: 0.35
+      settleSeconds: 2
+      running: 0.55
+      raptor: 1.6
     rifle:
       name: rifle
       damage: 8
@@ -276,7 +291,83 @@ MonoBehaviour:
       reloadTime: 1
       startingReserve: 0
       infinite: 1
+    player:
+      rifle:
+        name: rifle
+        damage: 24
+        range: 300
+        fireInterval: 0.11
+        magazineSize: 30
+        reloadTime: 2.2
+        startingReserve: 90
+        infinite: 0
+      pistol:
+        name: sidearm
+        damage: 22
+        range: 200
+        fireInterval: 0.16
+        magazineSize: 12
+        reloadTime: 1.4
+        startingReserve: 0
+        infinite: 1
+      soldierHead: 4.2
+      soldierLegs: 0.8
+      raptorHead: 2
+      raptorLegs: 0.7
+      spreadStanding: 0.12
+      spreadQuiet: 0.9
+      spreadRunning: 3.4
+      spreadPerShot: 0.14
+      spreadBurstLimit: 1.3
+      settleSeconds: 0.16
+      recoilUp: 0.62
+      recoilSide: 0.34
+      recoilLimit: 7
+      recoilRecovery: 9
+      quietSpeed: 0.45
+      eggReach: 5
+    pack:
+      enabled: 1
+      callRange: 60
+      eggWeight: 60
+      aloneAt: 40
+      farWeight: 0.6
+      huntersPerPrey: 3
+      showDistance: 27
+      cutOffAhead: 24
+      carrierStalkSeconds: 1.5
+      chargersAtOnce: 2
+      betweenCharges: 1.1
+      calmSeconds: 4
+      backOffHurt: 45
+      backOffSeconds: 3.5
+      backOffEvery: 9
+      lairSeconds: 18
+    takeOverAfter: 3
+    challenge:
+      vests: 1
+      padding: 1
+      rivals: 1
+      bites: 1
+      atPack: 1
+      atPlayedRaptor: 1
+      atPerson: 1
+      biteAtPerson: 1
+    raptorPlayer:
+      stalkSpeed: 0.6
+      stalkNoticed: 0.4
+      biteReach: 4.6
+      biteAngle: 42
+      snapSeconds: 0.5
+      bodyRoom: 3
+      leapSpeed: 36
+      leapSeconds: 0.42
+      leapCatch: 3.4
+      leapInterval: 4
+      stumbleSeconds: 1.2
+      stumbleSpeed: 0.3
   layout:
+    map: 0
     nestToBaseDistance: 350
     halfWidth: 124
     nestRadius: 16
@@ -293,44 +384,41 @@ MonoBehaviour:
     variationAmount: 0.35
     nestScatterCount: 8
     nestScatterBand: {x: 8, y: 70}
+    nestCoverDistance: 40
+    nestCoverSpan: {x: 12, y: 28}
+    nestCoverThickness: 6
+    nestCoverHeight: 12
+  useConfigSeed: 0
   agentVisualScale: 7.5
   eggVisualScale: 1.8
   raptorVisualScale: 10.8
   bulletSpeed: 160
   bulletThickness: 0.35
   soldierModel:
-    prefab: {fileID: 2242888416370347441, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
-    scale: 6.697554
-    yawOffset: 0
-    lift: 0
-    idle: {fileID: -6736537688726264772, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
-    move: {fileID: 9081044715818366475, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
-    action: {fileID: -7681753392555605996, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
-    stalk: {fileID: 0}
-    trot: {fileID: 0}
-    lunge: {fileID: 0}
-    death: {fileID: -8175521401291365344, guid: 1cd38d2b488464b40b60a9f4619175fc, type: 3}
-    actionFrom: 0
-    lungeFrom: 0
-    lungeTo: 0
-    stalkClipSpeed: 3
-    trotClipSpeed: 4
-    moveClipSpeed: 20
-    tintMaterialFilter: Character_Main
-    hideNodes:
-    - Revolver
-    - Sniper
-    - Revolver_Small
-    - Pistol
-    - SMG
-    - GrenadeLauncher
-    - ShortCannon
-    - Shotgun
-    - Sniper_2
-    - RocketLauncher
-    - Shovel
-    - Knife_1
-    - Knife_2
+    prefab: {fileID: 919132149155446097, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    arms: {fileID: 919132149155446097, guid: 414ed00f319e34b15a860f4597d66a10, type: 3}
+    blue: {fileID: 2100000, guid: c40ccbac2e2f346f5969118fd40654da, type: 2}
+    red: {fileID: 2100000, guid: 8394979ccc0ad447ba82dc47a5b010e9, type: 2}
+    clips:
+    - {fileID: -429512112410174799, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -7264356326966739861, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -5423783715202282990, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -5181486892397411127, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -1020377642988348937, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -505889392535528716, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -8350938764259562637, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -8175048729157395116, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -2492919883176277227, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -6571862270897509787, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: 5594878654339167075, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -4494232122385419909, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: 1532030553490167097, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: 5750861132486763185, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: 8163776906938770867, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -8327829011040007889, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: 2331060308045773406, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: 3126281551290728269, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
+    - {fileID: -649529412200768797, guid: 99f215a2db42c4a85bace48896f82128, type: 3}
   raptorModel:
     prefab: {fileID: 919132149155446097, guid: e687b08496bb24c3eac73f31096a03f9, type: 3}
     scale: 22.843798
@@ -349,10 +437,7 @@ MonoBehaviour:
     stalkClipSpeed: 5.3459997
     trotClipSpeed: 19.018799
     moveClipSpeed: 41.208748
-    tintMaterialFilter: 
-    hideNodes: []
-  blueTeamTint: {r: 0.25, g: 0.5, b: 1, a: 1}
-  redTeamTint: {r: 1, g: 0.3, b: 0.28, a: 1}
+  navClearance: 4
   commentaryReportInterval: 20
 --- !u!4 &1218930709
 Transform:

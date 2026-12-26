@@ -49,10 +49,8 @@ namespace DinoHunt.View
         [SerializeField] private float bulletThickness = 0.35f;
 
         [Header("Art models (empty prefab = greybox capsule)")]
-        [SerializeField] private UnitModelSlot soldierModel = new UnitModelSlot();
+        [SerializeField] private SoldierSlot soldierModel = new SoldierSlot();
         [SerializeField] private UnitModelSlot raptorModel = new UnitModelSlot { moveClipSpeed = 10f };
-        [SerializeField] private Color blueTeamTint = new Color(0.25f, 0.5f, 1f);
-        [SerializeField] private Color redTeamTint = new Color(1f, 0.3f, 0.28f);
 
         [Tooltip("NavMesh wall clearance (agent radius) in world units. Keeps paths far enough from cover that the soldier and raptor models don't clip into it.")]
         [SerializeField] private float navClearance = 4f;
@@ -81,7 +79,8 @@ namespace DinoHunt.View
         private readonly List<Transform> _agentGuns = new List<Transform>();
         private readonly List<Transform> _eggViews = new List<Transform>();
         private readonly List<Transform> _raptorViews = new List<Transform>();
-        private readonly List<UnitModel> _agentModels = new List<UnitModel>();
+        private readonly List<SoldierModel> _agentModels = new List<SoldierModel>();
+        private readonly List<float> _lastHealth = new List<float>();
         private readonly List<UnitModel> _raptorModels = new List<UnitModel>();
         private readonly List<float> _lastAgentCooldown = new List<float>();
         private readonly List<float> _lastRaptorCooldown = new List<float>();
@@ -264,7 +263,7 @@ namespace DinoHunt.View
                     Func<Raptor, Vector3> place = r => OnGround(RaptorPlace(r, r.Position));
                     _player = PlaysRaptor
                         ? RaptorView.Begin(eyes, raptorModel, RaptorSize, place, ReloadScene)
-                        : (PersonView)PlayerView.Begin(eyes, _playAs == PlayerSide.Blue ? blueTeamTint : redTeamTint, place, ReloadScene);
+                        : (PersonView)PlayerView.Begin(eyes, soldierModel, _playAs == PlayerSide.Blue, place, ReloadScene);
                     _player.BodyChanged += HideOwnBody;
                 }
                 _firstBody = brain.AgentId;
@@ -288,7 +287,7 @@ namespace DinoHunt.View
             if (Simulation == null) return;
             Simulation.ShotFired -= OnShotFired;
             Destroy(_unitsRoot.gameObject);
-            _agentViews.Clear(); _agentGuns.Clear(); _agentModels.Clear(); _lastAgentCooldown.Clear();
+            _agentViews.Clear(); _agentGuns.Clear(); _agentModels.Clear(); _lastHealth.Clear(); _lastAgentCooldown.Clear();
             _raptorViews.Clear(); _raptorModels.Clear(); _lastRaptorCooldown.Clear(); _raptorLeapt.Clear();
             _eggViews.Clear();
         }
@@ -387,8 +386,8 @@ namespace DinoHunt.View
                 var agent = agents[i];
                 if (!agent.IsAlive)
                 {
-                    bool falls = _agentModels[i] != null && _agentModels[i].Die();
-                    Destroy(view.gameObject, falls ? BodyStays : 0f);
+                    _agentModels[i]?.Die();
+                    Destroy(view.gameObject, _agentModels[i] != null ? BodyStays : 0f);
                     _agentViews[i] = null;
                     continue;
                 }
@@ -407,8 +406,17 @@ namespace DinoHunt.View
 
                 // A jump in weapon cooldown means a shot was fired this frame.
                 float cd = agent.Weapon.Cooldown;
-                if (cd > _lastAgentCooldown[i] + 1e-4f) _agentModels[i]?.TriggerAction();
+                bool fired = cd > _lastAgentCooldown[i] + 1e-4f;
                 _lastAgentCooldown[i] = cd;
+                SoldierModel model = _agentModels[i];
+                if (model == null) continue;
+                WeaponState w = agent.Weapon;
+                model.HasEgg = agent.CarriedEgg != null;
+                model.Reloading = w.IsReloading ? 1f - w.ReloadTimer / w.Active.reloadTime : -1f;
+                model.AimAt = Simulation.Clock.Time - agent.AimedLast < LowersGun ? AimedPlace(agent.AimedAt) : null;
+                if (fired) model.Fire();
+                if (agent.Health < _lastHealth[i] - 1f) model.Hurt();
+                _lastHealth[i] = agent.Health;
             }
 
             SyncEggViews();
@@ -417,6 +425,15 @@ namespace DinoHunt.View
 
             if (!Simulation.IsRunning && !_roundClosed) CloseRound();
         }
+
+        private const float LowersGun = 1.2f; // seconds after it last aimed at something
+
+        private Vector3? AimedPlace(object at) =>
+            at is Agent a ? OnGround(a.Position) + Vector3.up * (1.3f * SoldierMetre) :
+            at is Raptor r ? OnGround(r.Position) + Vector3.up * (1.2f * SoldierMetre) : (Vector3?)null;
+
+        /// <summary>World units in one metre of a soldier.</summary>
+        private float SoldierMetre => agentVisualScale * 2f / 1.8f * SoldierSize;
 
         /// <summary>The button under the scoreboard that leads back to the setup screen.</summary>
         private void ShowEndMenu()
@@ -497,6 +514,9 @@ namespace DinoHunt.View
             }
         }
 
+        private const float EggInArm = 0.22f; // metres across, for the arm to go round it
+        private float EggScale => (LifeSize ? 0.85f : 1f) * eggVisualScale * EggSize;
+
         private void SyncEggViews()
         {
             var eggs = Simulation.Eggs;
@@ -514,13 +534,17 @@ namespace DinoHunt.View
                         break;
                     case EggState.Carried:
                         view.gameObject.SetActive(egg.Carrier != Simulation.Player); // the player sees it under the own arm
-                        if (LifeSize) // held before the chest
+                        SoldierModel holder = _agentModels[egg.Carrier.Id];
+                        view.localScale = Vector3.one * (holder != null && LifeSize ? EggInArm * SoldierMetre : EggScale);
+                        if (holder != null && LifeSize) holder.Egg = view;
+                        else if (LifeSize) // held before the chest
                             view.position = OnGround(egg.Carrier.Position) + egg.Carrier.Facing * 0.75f + Vector3.up * 1.9f;
                         else
                             view.position = OnGround(egg.Carrier.Position) + Vector3.up * (agentVisualScale * 2f * SoldierSize + eggVisualScale * EggSize);
                         break;
                     default: // InNest or Dropped
                         view.gameObject.SetActive(true);
+                        view.localScale = Vector3.one * EggScale;
                         view.position = OnGround(egg.Position) + Vector3.up * (eggVisualScale * EggSize * 0.6f + (LifeSize ? 0f : eggVisualScale * 0.4f));
                         break;
                 }
@@ -600,12 +624,11 @@ namespace DinoHunt.View
                 root.rotation = Quaternion.LookRotation(agent.Facing);
                 _agentViews.Add(root);
                 _lastAgentCooldown.Add(agent.Weapon.Cooldown);
+                _lastHealth.Add(agent.Health);
 
                 if (soldierModel.HasModel)
                 {
-                    var tint = agent.Team == Team.Blue ? blueTeamTint : redTeamTint;
-                    if (PlaysRaptor) tint *= PreyBrightness;
-                    _agentModels.Add(UnitModel.Spawn(soldierModel, root, tint, SoldierSize));
+                    _agentModels.Add(SoldierModel.Spawn(soldierModel, root, agent.Team == Team.Blue, agentVisualScale * 2f / 1.8f, PlaysRaptor ? PreyBrightness : 1f));
                     _agentGuns.Add(null); // the model carries its own weapon
                     continue;
                 }
@@ -636,7 +659,10 @@ namespace DinoHunt.View
         private void OnShotFired(Vector3 shooterPos, Vector3 targetPos)
         {
             float muzzle = agentVisualScale * SoldierSize; // roughly gun/hand height
-            BulletFx.Spawn(OnGround(shooterPos) + Vector3.up * muzzle, OnGround(targetPos) + Vector3.up * muzzle, bulletSpeed, bulletThickness * SoldierSize);
+            Vector3 from = OnGround(shooterPos) + Vector3.up * muzzle;
+            for (int i = 0; i < _agentModels.Count; i++)
+                if (_agentModels[i] != null && _agentViews[i] != null && _agentViews[i].gameObject.activeSelf && Simulation.Agents[i].Position == shooterPos) from = _agentModels[i].Muzzle;
+            BulletFx.Spawn(from, OnGround(targetPos) + Vector3.up * muzzle, bulletSpeed, bulletThickness * SoldierSize);
         }
 
         private void SpawnRaptorViews()
@@ -656,7 +682,7 @@ namespace DinoHunt.View
 
                 if (raptorModel.HasModel)
                 {
-                    _raptorModels.Add(UnitModel.Spawn(raptorModel, root, null, RaptorSize)); // raptors keep their own colors
+                    _raptorModels.Add(UnitModel.Spawn(raptorModel, root, RaptorSize));
                     continue;
                 }
                 _raptorModels.Add(null);
@@ -683,7 +709,7 @@ namespace DinoHunt.View
             if (LifeSize)
             {
                 Transform real = PlayerArms.WorldEgg(parent);
-                real.localScale = Vector3.one * (0.85f * eggVisualScale * EggSize);
+                real.localScale = Vector3.one * EggScale;
                 real.localRotation = Quaternion.Euler(68f, position.x * 90f + position.z * 40f, 0f); // lying on its side
                 real.position = OnGround(position) + Vector3.up * (eggVisualScale * EggSize * 0.5f);
                 return real;

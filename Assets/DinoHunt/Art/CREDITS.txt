@@ -1,3 +1,2 @@
-Character_Soldier.glb - "Character Soldier" from the Toon Shooter Game Kit by Quaternius (quaternius.com), CC0.
-Raptor/               - our own model, textures and animations, made for Dino Hunt.
-The soldier was downloaded as GLB from poly.pizza (static.poly.pizza). Imported with com.unity.cloud.gltfast.
+Raptor/   - our own model, textures and animations, made for Dino Hunt.
+Soldier/  - our own model, textures and animations, made for Dino Hunt.

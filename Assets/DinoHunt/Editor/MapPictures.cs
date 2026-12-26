@@ -65,11 +65,11 @@ namespace DinoHunt.Editor
             }
 
             // Can you make out a soldier at 40 m, and miss a raptor in the grass?
-            Stand("Character_Soldier", 27.5f, 41.8f, 200f, 1.8f, new Color(0.25f, 0.5f, 1f));
-            Stand("Character_Soldier", 38f, 42.4f, 250f, 1.8f, new Color(1f, 0.3f, 0.28f));
-            Stand("Character_Soldier", 58f, 41.5f, 250f, 1.8f, new Color(0.25f, 0.5f, 1f));
-            Stand("Raptor/Raptor", 33f, 35.4f, 80f, 1.85f, null);
-            Stand("Raptor/Raptor", 60f, 14f, 20f, 1.85f, null);
+            Stand(ArtSetup.SoldierPath, 27.5f, 41.8f, 200f, "SoldierBlue");
+            Stand(ArtSetup.SoldierPath, 38f, 42.4f, 250f, "SoldierRed");
+            Stand(ArtSetup.SoldierPath, 58f, 41.5f, 250f, "SoldierBlue");
+            Stand(ArtSetup.RaptorPath, 33f, 35.4f, 80f, null);
+            Stand(ArtSetup.RaptorPath, 60f, 14f, 20f, null);
             camera.transform.position = FallenBaseMap.ToWorld(18f, 42.4f, 1.65f);
             camera.transform.LookAt(FallenBaseMap.ToWorld(60f, 40f, 1.4f));
             Shoot(camera, Path.Combine(folder, "distances.png"));
@@ -87,36 +87,27 @@ namespace DinoHunt.Editor
             Debug.Log("[DinoHunt] Map pictures saved to " + Path.GetFullPath(folder));
         }
 
-        /// <summary>Put a unit's model on the ground, scaled to a height in metres.</summary>
-        private static void Stand(string model, float x, float y, float yaw, float height, Color? tint)
+        /// <summary>Put a unit's model on the ground, life size. A soldier needs a uniform.</summary>
+        private static void Stand(string model, float x, float y, float yaw, string uniform)
         {
-            var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/DinoHunt/Art/" + model + (model.StartsWith("Raptor") ? ".fbx" : ".glb"));
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(model);
             var go = Object.Instantiate(asset, FallenBaseMap.ToWorld(x, y, FallenBaseMap.HeightAt(x, y)), Quaternion.Euler(0f, yaw, 0f));
-            foreach (Transform t in go.GetComponentsInChildren<Transform>())
-                if (System.Array.IndexOf(Weapons, t.name) >= 0) t.gameObject.SetActive(false);
-            if (model.StartsWith("Raptor")) // 5 m long; its origin is in its belly
+            if (uniform == null) // the raptor: 5 m long, with its origin in its belly
             {
                 go.transform.localScale *= 5f * FallenBaseMap.UnitsPerMetre / 1.04f;
                 go.transform.position += Vector3.up * (0.326f * go.transform.localScale.y);
                 return;
             }
-            var bounds = new Bounds(go.transform.position, Vector3.zero);
+            go.transform.localScale *= FallenBaseMap.UnitsPerMetre;
+            foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(model))
+                if (o is AnimationClip clip && clip.name == "Aim") clip.SampleAnimation(go, 0f);
+            var cloth = AssetDatabase.LoadAssetAtPath<Material>(SoldierImport.Folder + uniform + ".mat");
             foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
             {
-                bounds.Encapsulate(r.bounds);
-                if (!tint.HasValue) continue;
-                for (int i = 0; i < r.sharedMaterials.Length; i++)
-                {
-                    if (!r.sharedMaterials[i].name.Contains("Character_Main")) continue;
-                    var block = new MaterialPropertyBlock();
-                    block.SetColor("baseColorFactor", tint.Value);
-                    r.SetPropertyBlock(block, i);
-                }
+                r.sharedMaterial = cloth;
+                if (r.name == "SoldierFar") r.enabled = false;
             }
-            go.transform.localScale *= height * FallenBaseMap.UnitsPerMetre / bounds.max.y;
         }
-
-        private static readonly string[] Weapons = { "Revolver", "Sniper", "Revolver_Small", "Pistol", "SMG", "GrenadeLauncher", "ShortCannon", "Shotgun", "Sniper_2", "RocketLauncher", "Shovel", "Knife_1", "Knife_2" };
 
         private static void Shoot(Camera camera, string path)
         {

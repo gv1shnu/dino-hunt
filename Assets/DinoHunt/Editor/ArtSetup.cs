@@ -8,14 +8,13 @@ namespace DinoHunt.Editor
 {
     /// <summary>
     /// One-click wiring of the models into the Arena scene's Bootstrap: picks the clips by name and
-    /// auto-scales each model so it occupies roughly the same footprint as the greybox capsule it
-    /// replaces. Re-runnable after re-importing art.
-    /// The raptor is our own; <see cref="RaptorImport"/> sets up its file.
+    /// scales the raptor to roughly the footprint of the greybox capsule it replaces. Re-runnable after re-importing art.
+    /// The models are our own; <see cref="RaptorImport"/> and <see cref="SoldierImport"/> set up their files.
     /// </summary>
     public static class ArtSetup
     {
         private const string ScenePath = "Assets/DinoHunt/Scenes/Arena.unity";
-        private const string SoldierPath = "Assets/DinoHunt/Art/Character_Soldier.glb";
+        public const string SoldierPath = "Assets/DinoHunt/Art/Soldier/Soldier.fbx";
         public const string RaptorPath = "Assets/DinoHunt/Art/Raptor/Raptor.fbx";
 
         // Ground the feet cover at normal playback, in metres a second on a raptor 5 m long: 0.30 of its length in
@@ -34,16 +33,10 @@ namespace DinoHunt.Editor
             }
 
             var so = new SerializedObject(bootstrap);
-            float agentScale = so.FindProperty("agentVisualScale").floatValue;
             float raptorScale = so.FindProperty("raptorVisualScale").floatValue;
 
-            // Capsule primitive is 2 units tall at scale 1, so the agent capsule stands 2*scale high.
-            Fill(so.FindProperty("soldierModel"), SoldierPath,
-                 idle: "Idle", move: "Run_Gun", action: "Idle_Shoot",
-                 targetHeight: agentScale * 2f, targetLength: 0f, moveClipSpeed: 20f, tintFilter: "Character_Main");
-
-            var moves = AssetDatabase.LoadAllAssetsAtPath(SoldierPath).OfType<AnimationClip>().ToArray();
-            so.FindProperty("soldierModel").FindPropertyRelative("death").objectReferenceValue = FindClip(moves, "Death");
+            SoldierImport.MakeMaterials();
+            WireSoldier(so.FindProperty("soldierModel"));
 
             // Raptors are long rather than tall: match their nose-to-tail length to ~2.2x the capsule scale.
             float length = raptorScale * 2.2f;
@@ -51,7 +44,7 @@ namespace DinoHunt.Editor
             float perMetre = length / RaptorLengthMetres;
             RaptorImport.MakeMaterials();
             Fill(raptor, RaptorPath, idle: "Idle", move: "Run", action: "Bite",
-                 targetHeight: 0f, targetLength: length, moveClipSpeed: RunSpeed * perMetre, tintFilter: "");
+                 targetLength: length, moveClipSpeed: RunSpeed * perMetre);
             var clips = AssetDatabase.LoadAllAssetsAtPath(RaptorPath).OfType<AnimationClip>().ToArray();
             raptor.FindPropertyRelative("stalk").objectReferenceValue = FindClip(clips, "Stalk");
             raptor.FindPropertyRelative("stalkClipSpeed").floatValue = StalkSpeed * perMetre;
@@ -65,11 +58,6 @@ namespace DinoHunt.Editor
             raptor.FindPropertyRelative("lungeFrom").floatValue = 0.6f;    // just before take-off: the run-up is the charge itself
             raptor.FindPropertyRelative("lungeTo").floatValue = 1.3f;      // just after landing
 
-            // The soldier FBX bundles every weapon in the kit on its hand bone; keep only the AK.
-            SetStrings(so.FindProperty("soldierModel").FindPropertyRelative("hideNodes"),
-                       "Revolver", "Sniper", "Revolver_Small", "Pistol", "SMG", "GrenadeLauncher", "ShortCannon",
-                       "Shotgun", "Sniper_2", "RocketLauncher", "Shovel", "Knife_1", "Knife_2");
-
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -77,7 +65,7 @@ namespace DinoHunt.Editor
         }
 
         private static void Fill(SerializedProperty slot, string path, string idle, string move, string action,
-                                 float targetHeight, float targetLength, float moveClipSpeed, string tintFilter)
+                                 float targetLength, float moveClipSpeed)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (prefab == null)
@@ -92,27 +80,31 @@ namespace DinoHunt.Editor
             slot.FindPropertyRelative("move").objectReferenceValue = FindClip(clips, move);
             slot.FindPropertyRelative("action").objectReferenceValue = FindClip(clips, action);
             slot.FindPropertyRelative("moveClipSpeed").floatValue = moveClipSpeed;
-            slot.FindPropertyRelative("tintMaterialFilter").stringValue = tintFilter;
 
             var size = MeasureBounds(prefab);
-            float scale = targetHeight > 0f ? targetHeight / Mathf.Max(0.001f, size.y)
-                                            : targetLength / Mathf.Max(0.001f, Mathf.Max(size.x, size.z));
+            float scale = targetLength / Mathf.Max(0.001f, Mathf.Max(size.x, size.z));
             slot.FindPropertyRelative("scale").floatValue = scale;
             Debug.Log($"[DinoHunt] {path}: bounds={size} scale={scale:F2} clips={clips.Length}");
         }
 
-        private static void SetStrings(SerializedProperty array, params string[] values)
+        private static void WireSoldier(SerializedProperty slot)
         {
-            array.arraySize = values.Length;
-            for (int i = 0; i < values.Length; i++) array.GetArrayElementAtIndex(i).stringValue = values[i];
+            slot.FindPropertyRelative("prefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(SoldierPath);
+            slot.FindPropertyRelative("arms").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>(SoldierImport.ArmsPath);
+            slot.FindPropertyRelative("blue").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(SoldierImport.Folder + "SoldierBlue.mat");
+            slot.FindPropertyRelative("red").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(SoldierImport.Folder + "SoldierRed.mat");
+            var found = AssetDatabase.LoadAllAssetsAtPath(SoldierPath).OfType<AnimationClip>().ToArray();
+            string[] names = System.Enum.GetNames(typeof(SoldierClip));
+            SerializedProperty clips = slot.FindPropertyRelative("clips");
+            clips.arraySize = names.Length;
+            for (int i = 0; i < names.Length; i++) clips.GetArrayElementAtIndex(i).objectReferenceValue = FindClip(found, names[i]);
         }
 
         private static AnimationClip FindClip(AnimationClip[] clips, string name)
         {
-            // glTF clip names carry the armature prefix, e.g. "CharacterArmature|Idle".
             // Unity keeps hidden preview copies beside them, which no build contains.
             clips = clips.Where(c => !c.name.StartsWith("__preview__")).ToArray();
-            var clip = clips.FirstOrDefault(c => c.name == name || c.name.EndsWith("|" + name));
+            var clip = clips.FirstOrDefault(c => c.name == name);
             if (clip == null) Debug.LogWarning($"[DinoHunt] Clip '{name}' not found. Available: {string.Join(", ", clips.Select(c => c.name))}");
             return clip;
         }
@@ -122,9 +114,7 @@ namespace DinoHunt.Editor
             var go = Object.Instantiate(prefab);
             try
             {
-                // Skinned body only — bundled props (spare weapons) would inflate the size.
-                Renderer[] renderers = go.GetComponentsInChildren<SkinnedMeshRenderer>();
-                if (renderers.Length == 0) renderers = go.GetComponentsInChildren<Renderer>();
+                Renderer[] renderers = go.GetComponentsInChildren<Renderer>();
                 if (renderers.Length == 0) return Vector3.one;
                 var b = renderers[0].bounds;
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
@@ -229,6 +219,80 @@ namespace DinoHunt.Editor
             if (assetPath.EndsWith("_normal.png")) importer.textureType = TextureImporterType.NormalMap;
             importer.maxTextureSize = 2048;
             TextureImporterPlatformSettings web = importer.GetPlatformTextureSettings("WebGL"); // a quarter of the download
+            web.overridden = true;
+            web.maxTextureSize = 1024;
+            importer.SetPlatformTextureSettings(web);
+        }
+    }
+
+    /// <summary>Imports our soldier the way the game needs it.</summary>
+    public sealed class SoldierImport : AssetPostprocessor
+    {
+        public const string Folder = "Assets/DinoHunt/Art/Soldier/", ArmsPath = Folder + "SoldierArms.fbx";
+
+        /// <summary>One uniform for each team: the same soldier in blue cloth or red.</summary>
+        public static void MakeMaterials()
+        {
+            Make("SoldierBlue", "soldier_blue.png");
+            Make("SoldierRed", "soldier_red.png");
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void Make(string name, string picture)
+        {
+            string path = $"{Folder}{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetFloat("_Smoothness", 0.22f);
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + picture));
+            m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Folder + "soldier_normal.png"));
+            m.EnableKeyword("_NORMALMAP");
+            EditorUtility.SetDirty(m);
+        }
+
+        private void OnPreprocessModel()
+        {
+            if (!assetPath.StartsWith(Folder)) return;
+            var importer = (ModelImporter)assetImporter;
+            importer.importCameras = importer.importLights = false;
+            importer.materialImportMode = ModelImporterMaterialImportMode.None; // the team decides
+            if (assetPath == ArmsPath)
+            {
+                importer.animationType = ModelImporterAnimationType.None;
+                importer.isReadable = true; // PlayerArms gives it what the weapons' shader needs
+                return;
+            }
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            importer.resampleCurves = true;
+        }
+
+        private void OnPreprocessAnimation()
+        {
+            if (assetPath != ArtSetup.SoldierPath) return;
+            var importer = (ModelImporter)assetImporter;
+            ModelImporterClipAnimation[] clips = importer.defaultClipAnimations;
+            foreach (ModelImporterClipAnimation clip in clips)
+            {
+                clip.name = clip.name.Substring(clip.name.LastIndexOf('|') + 1);
+                clip.loopTime = clip.name.EndsWith("Idle") || clip.name == "Aim" || clip.name == "Walk" || clip.name == "Jog" || clip.name.Contains("Run");
+                clip.hasAdditiveReferencePose = clip.name.EndsWith("Fire") || clip.name == "Hurt"; // laid over whatever else it does
+                clip.additiveReferencePoseFrame = clip.firstFrame;
+            }
+            importer.clipAnimations = clips;
+        }
+
+        private void OnPreprocessTexture()
+        {
+            if (!assetPath.StartsWith(Folder)) return;
+            var importer = (TextureImporter)assetImporter;
+            if (assetPath.EndsWith("_normal.png")) importer.textureType = TextureImporterType.NormalMap;
+            importer.maxTextureSize = 2048;
+            TextureImporterPlatformSettings web = importer.GetPlatformTextureSettings("WebGL");
             web.overridden = true;
             web.maxTextureSize = 1024;
             importer.SetPlatformTextureSettings(web);

@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 namespace DinoHunt.View
 {
     /// <summary>Matches the branches in BaseSurface.shader.</summary>
-    public enum SurfaceKind { Plain = 0, Concrete = 1, Corrugated = 2, Earth = 3, Asphalt = 4, Steel = 5, Planks = 6, Cloth = 7, Glow = 9 }
+    public enum SurfaceKind { Plain = 0, Concrete = 1, Corrugated = 2, Earth = 3, Asphalt = 4, Steel = 5, Planks = 6, Cloth = 7, Glow = 9, Pictured = 10 }
 
     /// <summary>What a face is made of: colour (linear), kind of surface, and gloss.</summary>
     public struct Skin

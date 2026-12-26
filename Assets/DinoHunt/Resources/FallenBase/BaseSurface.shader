@@ -6,6 +6,7 @@ Shader "DinoHunt/BaseSurface"
     {
         [NoScaleOffset] _NoiseTex ("Noise (broad, grain, cracks, streaks)", 2D) = "gray" {}
         [NoScaleOffset] _SlopeTex ("Slopes of broad and grain", 2D) = "gray" {}
+        [NoScaleOffset] _SkinTex ("Picture of an unwrapped thing", 2D) = "white" {}
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
         [HideInInspector] _Carried ("Carried", Float) = 0
         [HideInInspector] _Sky ("Sky", Float) = 1
@@ -49,6 +50,7 @@ Shader "DinoHunt/BaseSurface"
 
             TEXTURE2D(_NoiseTex); SAMPLER(sampler_NoiseTex);
             TEXTURE2D(_SlopeTex); SAMPLER(sampler_SlopeTex);
+            TEXTURE2D(_SkinTex); SAMPLER(sampler_SkinTex);
             float _BaseWetness; // 0 dry .. 1 soaked, set by the weather
 
             struct Attributes
@@ -168,6 +170,10 @@ Shader "DinoHunt/BaseSurface"
                 {
                     albedo *= lerp(0.72, 1.1, fine.r) * lerp(0.9, 1.06, grain.g);
                     rough = 0.6;
+                }
+                else if (kind == 10) // it has a picture of its own
+                {
+                    albedo *= SAMPLE_TEXTURE2D(_SkinTex, sampler_SkinTex, uv).rgb; rough = 0.3;
                 }
                 else
                 {

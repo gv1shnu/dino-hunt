@@ -34,11 +34,11 @@ namespace DinoHunt.View
         public override bool Alive => _me.IsAlive;
 
         /// <summary>Once for a match. Call Enter for each round.</summary>
-        public static PlayerView Begin(Camera camera, Color team, Func<Raptor, Vector3> raptorPlace, Action onLeave)
+        public static PlayerView Begin(Camera camera, SoldierSlot soldier, bool blue, Func<Raptor, Vector3> raptorPlace, Action onLeave)
         {
             var view = camera.gameObject.AddComponent<PlayerView>();
             view.TakeCamera(camera, 68f, raptorPlace);
-            view._arms = PlayerArms.Attach(camera.transform, team);
+            view._arms = PlayerArms.Attach(camera.transform, soldier, blue);
             view.BuildMenu("WASD to run, Shift to walk and aim steadily\nLeft mouse button to shoot, R to reload\nE to pick up an egg, G to drop it\nEsc for this menu. The match waits.",
                 "WASD run   |   Shift walk   |   mouse aim and shoot   |   R reload   |   E egg   |   G drop   |   Esc menu", onLeave);
             return view;

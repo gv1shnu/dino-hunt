@@ -46,7 +46,7 @@ namespace DinoHunt.View
             body.SetParent(transform, false);
             body.position = _onGround(at);
             body.localScale = Vector3.one * size;
-            UnitModel.Spawn(slot, body, null, size);
+            UnitModel.Spawn(slot, body, size);
             return body;
         }
 
