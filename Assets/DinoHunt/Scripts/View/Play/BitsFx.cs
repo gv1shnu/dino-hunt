@@ -5,7 +5,7 @@ namespace DinoHunt.View
     /// <summary>A handful of small bits thrown up where a shot lands: grit from a wall, darker from a body. Only drawn.</summary>
     public sealed class BitsFx : MonoBehaviour
     {
-        public static readonly Color Grit = new Color(0.36f, 0.33f, 0.28f), Blood = new Color(0.30f, 0.02f, 0.02f), Brass = new Color(0.72f, 0.52f, 0.20f);
+        public static readonly Color Grit = new Color(0.20f, 0.18f, 0.15f), Blood = new Color(0.30f, 0.02f, 0.02f), Brass = new Color(0.72f, 0.52f, 0.20f);
         private const float Lasts = 0.55f, Gravity = 22f;
 
         private Transform[] _bits;

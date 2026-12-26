@@ -168,10 +168,10 @@ namespace DinoHunt.View
             Vector3 back = (shot.From - shot.To).normalized;
             if (shot.Soldier == null && shot.Raptor == null)
             {
-                if (shot.Stopped) BitsFx.Spawn(shot.To + back * 0.1f, back + Vector3.up * 0.4f, BitsFx.Grit, 7, 0.09f, 6f);
+                if (shot.Stopped) BitsFx.Spawn(shot.To + back * 0.1f, back + Vector3.up * 0.4f, BitsFx.Grit, 7, 0.05f, 6f);
                 return;
             }
-            BitsFx.Spawn(shot.To, back, BitsFx.Blood, 9, 0.10f, 5f);
+            BitsFx.Spawn(shot.To, back, BitsFx.Blood, 9, 0.06f, 5f);
             bool head = shot.Zone == HitZone.Head;
             // A soldier falls at the end of the tick, a raptor at once.
             PlayerConfig rules = _sim.Config.player;
@@ -264,7 +264,8 @@ namespace DinoHunt.View
             if (_me.IsAlive) SeeAsSoldier(dt);
             else SeeAsWatcher(dt);
             HearRaptors(dt);
-            _hud.Refresh(_me.IsAlive, _me.IsAlive || Time.time - _diedAt < Falling ? null : _watched, _sim.Spread);
+            _arms.gameObject.SetActive(_me.IsAlive && _sim.IsRunning);
+            _hud.Refresh(_me.IsAlive && _sim.IsRunning, _me.IsAlive || Time.time - _diedAt < Falling ? null : _watched, _sim.Spread);
         }
 
         private void SeeAsSoldier(float dt)
@@ -351,7 +352,7 @@ namespace DinoHunt.View
             if (t < Falling)
             {
                 float fall = Mathf.SmoothStep(0f, 1f, t / 0.7f);
-                Vector3 ground = _fellFrom; ground.y = _points.Eye(_me.Position).y - _points.EyeHeight + 0.7f;
+                Vector3 ground = _fellFrom; ground.y = _points.Eye(_me.Position).y - _points.EyeHeight + 1.7f; // above the nest's sticks
                 transform.SetPositionAndRotation(Vector3.Lerp(_fellFrom, ground, fall * fall),
                     Quaternion.Euler(Mathf.Lerp(_pitch, -14f, fall) + _knock.x, _yaw + _knock.y, 68f * fall + _knock.z));
                 _hud.Darken(Mathf.SmoothStep(0f, 1f, (t - Falling + 0.8f) / 0.7f));

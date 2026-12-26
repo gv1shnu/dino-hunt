@@ -20,7 +20,14 @@ namespace DinoHunt.View
         private MatchNarrator _narrator;
         private GUIStyle _title, _header, _row, _sub;
 
-        public void Init(MatchNarrator narrator) => _narrator = narrator;
+        private System.Func<string, string> _nameOf;
+
+        /// <param name="nameOf">Turns an id from the log into a name to show.</param>
+        public void Init(MatchNarrator narrator, System.Func<string, string> nameOf)
+        {
+            _narrator = narrator;
+            _nameOf = nameOf;
+        }
 
         private void EnsureStyles()
         {
@@ -76,7 +83,7 @@ namespace DinoHunt.View
             _title.normal.textColor = WinnerColor(_narrator.Winner);
             GUI.Label(new Rect(panel.x, panel.y + 16f, w, 34f), WinnerText(_narrator.Winner), _title);
             GUI.Label(new Rect(panel.x, panel.y + 50f, w, 20f),
-                $"{_narrator.EndReason}    ·    eggs  Blue {r.BlueEggs} – {r.RedEggs} Red    ·    " +
+                $"{_narrator.EndReason.Replace('_', ' ')}    ·    eggs  Blue {r.BlueEggs} – {r.RedEggs} Red    ·    " +
                 $"{r.DurationSeconds:F0}s    ·    raptors killed {r.RaptorsKilled}", _sub);
 
             // ---- table ----
@@ -105,7 +112,7 @@ namespace DinoHunt.View
                     : new Color(0.62f, 0.80f, 1f);
                 if (!a.Survived) _row.normal.textColor *= 0.62f; // the dead read dimmer
 
-                DrawRow(x, y, a.Id + (a.Survived ? "" : " †"), a.Team,
+                DrawRow(x, y, _nameOf(a.Id) + (a.Survived ? "" : " †"), a.Team,
                         a.EggsDelivered.ToString(), a.EggsStolen.ToString(), a.Kills.ToString(),
                         a.DeathByEnemy.ToString(), a.DeathByRaptor.ToString(),
                         a.RaptorsDowned.ToString(), $"{a.DeliveryRate:P0}", _row);

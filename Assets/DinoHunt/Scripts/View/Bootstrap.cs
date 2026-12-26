@@ -220,7 +220,7 @@ namespace DinoHunt.View
             SpawnRaptorViews();
 
             var scoreboard = _camera.gameObject.AddComponent<ScoreboardOverlay>();
-            scoreboard.Init(_narrator);
+            scoreboard.Init(_narrator, NameOf);
             if (_playing)
             {
                 _player = PlayerView.Begin(_camera.GetComponent<Camera>(), Simulation, brain, _points, _narrator,
@@ -238,6 +238,13 @@ namespace DinoHunt.View
                 Debug.Log($"[DinoHunt] Event log: {_logSink.Path}");
             if (_snapshotSink != null)
                 Debug.Log($"[DinoHunt] Training snapshots: {_snapshotSink.Path}");
+        }
+
+        private string NameOf(string logId)
+        {
+            foreach (Agent a in Simulation.Agents)
+                if (logId == (a.Team == Team.Blue ? "blue_" : "red_") + a.Id) return a == Simulation.Player ? "You" : a.Name;
+            return logId;
         }
 
         private void WatchFromAbove()
@@ -573,6 +580,14 @@ namespace DinoHunt.View
 
         private Transform MakeEgg(Transform parent, Vector3 position)
         {
+            if (LifeSize)
+            {
+                Transform real = PlayerArms.WorldEgg(parent);
+                real.localScale = Vector3.one * (0.85f * eggVisualScale * EggSize);
+                real.localRotation = Quaternion.Euler(68f, position.x * 90f + position.z * 40f, 0f); // lying on its side
+                real.position = OnGround(position) + Vector3.up * (eggVisualScale * EggSize * 0.5f);
+                return real;
+            }
             var egg = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             egg.name = "Egg";
             egg.transform.SetParent(parent, false);
@@ -580,9 +595,8 @@ namespace DinoHunt.View
             Destroy(egg.GetComponent<Collider>());
 
             float size = eggVisualScale * EggSize;
-            egg.transform.localScale = LifeSize ? new Vector3(0.85f, 1.2f, 0.85f) * size : Vector3.one * size;
-            egg.transform.localRotation = LifeSize ? Quaternion.Euler(68f, position.x * 90f + position.z * 40f, 0f) : Quaternion.identity; // lying on its side
-            egg.transform.position = OnGround(position) + Vector3.up * (LifeSize ? size * 0.5f : size);
+            egg.transform.localScale = Vector3.one * size;
+            egg.transform.position = OnGround(position) + Vector3.up * size;
             return egg.transform;
         }
 

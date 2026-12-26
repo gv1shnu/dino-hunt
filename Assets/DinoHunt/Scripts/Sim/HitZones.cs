@@ -14,7 +14,7 @@ namespace DinoHunt.Sim
         /// A raptor beside the player is drawn no nearer than this, or its head would be inside the camera.
         /// The zones use the same place, so the head one shoots at is the head one sees.
         /// </summary>
-        public const float RaptorStandoff = 6f;
+        public const float RaptorStandoff = 7f;
 
         public static Vector3 RaptorPlace(Vector3 raptor, Vector3 player)
         {

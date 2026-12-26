@@ -16,8 +16,8 @@ namespace DinoHunt.View
         // muzzle inside the room the player stands in.
         private const float Closeness = 0.6f;
 
-        private static readonly Skin Metal = new Skin(SurfaceKind.Plain, 0.030f, 0.032f, 0.036f, 0.55f);
-        private static readonly Skin Polymer = new Skin(SurfaceKind.Plain, 0.055f, 0.055f, 0.050f, 0.28f);
+        private static readonly Skin Metal = new Skin(SurfaceKind.Plain, 0.020f, 0.023f, 0.029f, 0.34f);
+        private static readonly Skin Polymer = new Skin(SurfaceKind.Plain, 0.034f, 0.037f, 0.042f, 0.3f);
         private static readonly Skin Tan = new Skin(SurfaceKind.Plain, 0.185f, 0.140f, 0.088f, 0.25f);
         private static readonly Skin Dark = new Skin(SurfaceKind.Plain, 0.010f, 0.010f, 0.011f, 0.1f);
         private static readonly Skin Glove = new Skin(SurfaceKind.Cloth, 0.050f, 0.046f, 0.040f, 0.2f);
@@ -51,7 +51,7 @@ namespace DinoHunt.View
         {
             var part = new GameObject(name).transform;
             part.SetParent(parent, false);
-            var kit = new MeshKit(1000f) { Mirror = false, At = Matrix4x4.Translate(new Vector3(FallenBaseMap.Nest.x, 0f, FallenBaseMap.Nest.y)) };
+            var kit = new MeshKit(1000f) { Mirror = false, At = Origin };
             build(kit);
             Transform mesh = kit.Finish("Shape", part, _material, ShadowCastingMode.Off);
             mesh.localRotation = Quaternion.Euler(0f, -90f, 0f);
@@ -71,6 +71,30 @@ namespace DinoHunt.View
             for (int i = 0; i + 1 < joints.Length; i++) k.Tube(joints[i], joints[i + 1], radius, radius * 0.94f, 8, skin);
             foreach (Vector3 j in joints) k.Lump(j, Vector3.one * radius, 0f, 1, skin, 8, 5, false);
         }
+
+        /// <summary>A raptor egg standing on its end: a pale shell with darker spots lying on it.</summary>
+        private static void EggShape(MeshKit k, float wide, float tall)
+        {
+            var shell = new Skin(SurfaceKind.Cloth, 0.50f, 0.44f, 0.32f, 0.35f);
+            k.Lump(Vector3.zero, new Vector3(wide, tall, wide), 0f, 1, shell, 26, 16, false);
+            for (int i = 0; i < 34; i++)
+            {
+                float around = i * 2.4f, up = (i * 0.7549f % 1f) * 1.8f - 0.9f, out1 = Mathf.Sqrt(1f - up * up);
+                var on = new Vector3(Mathf.Cos(around) * out1 * wide, up * tall, Mathf.Sin(around) * out1 * wide);
+                float size = wide * (0.10f + i % 4 * 0.05f);
+                k.Lump(on * (1f - (size - wide * 0.02f) / on.magnitude), Vector3.one * size, 0.1f, i, shell.Shade(0.38f), 9, 6, false); // only its cap shows
+            }
+        }
+
+        /// <summary>An egg to lie in the world, one unit across and 1.4 long, upright. The caller sizes and turns it.</summary>
+        public static Transform WorldEgg(Transform parent)
+        {
+            var kit = new MeshKit(1000f) { Mirror = false, At = Origin };
+            EggShape(kit, 0.25f, 0.35f);
+            return kit.Finish("Egg", parent, BaseMaterials.Surface);
+        }
+
+        private static Matrix4x4 Origin => Matrix4x4.Translate(new Vector3(FallenBaseMap.Nest.x, 0f, FallenBaseMap.Nest.y));
 
         private static void Forearm(MeshKit k, Skin band, Vector3 wrist, Vector3 elbow)
         {
@@ -182,18 +206,10 @@ namespace DinoHunt.View
 
             _eggArm = Part("Egg under the arm", transform, k =>
             {
-                var shell = new Skin(SurfaceKind.Cloth, 0.62f, 0.56f, 0.42f, 0.35f);
-                var at = new Vector3(0.400f, -0.200f, 0.190f);
+                var at = new Vector3(0.410f, -0.225f, 0.200f);
                 k.At *= Matrix4x4.TRS(at, Quaternion.Euler(0f, 0f, -28f), Vector3.one);
-                k.Lump(Vector3.zero, new Vector3(0.112f, 0.152f, 0.112f), 0f, 1, shell, 26, 16, false);
-                for (int i = 0; i < 26; i++) // spots, lying on the shell
-                {
-                    float around = i * 2.4f, up = (i * 0.618f % 1f) * 1.7f - 0.85f, wide = Mathf.Sqrt(1f - up * up);
-                    var on = new Vector3(Mathf.Cos(around) * wide * 0.112f, up * 0.152f, Mathf.Sin(around) * wide * 0.112f);
-                    float size = 0.006f + i % 4 * 0.003f;
-                    k.Lump(on * 0.985f, Vector3.one * size, 0.3f, i, shell.Shade(0.42f), 7, 4, false);
-                }
-                k.At = Matrix4x4.Translate(new Vector3(FallenBaseMap.Nest.x, 0f, FallenBaseMap.Nest.y));
+                EggShape(k, 0.088f, 0.122f);
+                k.At = Origin;
                 k.Lump(new Vector3(0.440f, -0.318f, 0.170f), new Vector3(0.055f, 0.022f, 0.045f), 0.05f, 6, Glove, 12, 8, false);
                 for (int i = 0; i < 4; i++)
                 {
@@ -208,7 +224,7 @@ namespace DinoHunt.View
             _light.transform.SetParent(transform, false);
             _light.type = LightType.Point;
             _light.color = new Color(1f, 0.72f, 0.38f);
-            _light.range = 22f;
+            _light.range = 16f;
             _light.enabled = false;
             Hold(false);
         }
@@ -265,7 +281,7 @@ namespace DinoHunt.View
             _rifleFlash.gameObject.SetActive(!_onlyPistol && _flash > 0f);
             _pistolFlash.gameObject.SetActive(_onlyPistol && _flash > 0f);
             _light.enabled = _flash > 0f;
-            _light.intensity = 26f;
+            _light.intensity = 2.2f;
             _light.transform.position = Muzzle;
 
             _raise = Mathf.MoveTowards(_raise, 1f, dt / 0.4f);
@@ -288,9 +304,9 @@ namespace DinoHunt.View
 
             float tipped = reload < 0f ? 0f : Smooth(reload / 0.14f) * (1f - Smooth((reload - 0.84f) / 0.16f));
             Transform gun = _onlyPistol ? _pistol : _rifle;
-            Vector3 rest = _onlyPistol ? new Vector3(0.115f, -0.150f, 0.420f) : new Vector3(0.150f, -0.185f, 0.335f);
-            gun.localPosition = rest + drift + new Vector3(-0.030f * tipped, -0.34f * low - (_onlyPistol ? 0.10f : 0.005f) * tipped + _kick * 0.05f, -_kick * 0.30f);
-            gun.localRotation = lean * Quaternion.Euler(38f * low - _kick * (_onlyPistol ? 70f : 22f) - 14f * tipped, -2.5f - 6f * tipped, (_onlyPistol ? -30f : 24f) * tipped);
+            Vector3 rest = _onlyPistol ? new Vector3(0.115f, -0.150f, 0.420f) : new Vector3(0.165f, -0.205f, 0.440f);
+            gun.localPosition = rest + drift + new Vector3((_onlyPistol ? -0.030f : -0.045f) * tipped, -0.34f * low + (_onlyPistol ? -0.10f : 0.075f) * tipped + _kick * 0.05f, -_kick * 0.30f);
+            gun.localRotation = lean * Quaternion.Euler(38f * low - _kick * (_onlyPistol ? 70f : 22f) - 16f * tipped, -2.5f - 8f * tipped, (_onlyPistol ? -30f : -26f) * tipped);
             _slide.localPosition = Vector3.back * (0.032f * _slideBack);
             _eggArm.localPosition = drift * 0.7f + Vector3.down * (0.3f * low);
             _eggArm.localRotation = Quaternion.Slerp(Quaternion.identity, lean, 0.6f);

@@ -207,7 +207,7 @@ namespace DinoHunt.Tests
             Assert.AreEqual(new Vector3(9f, 0f, 0f), HitZones.RaptorPlace(new Vector3(9f, 0f, 0f), me));
 
             float reach = 100f;
-            Vector3 eye = Vector3.up * 3.3f, mouth = new Vector3(6f - 4.5f, 4.8f, 0.2f);
+            Vector3 eye = Vector3.up * 3.3f, mouth = new Vector3(HitZones.RaptorStandoff - 4.5f, 4.8f, 0.2f);
             Assert.AreEqual(HitZone.Head, HitZones.Raptor(eye, (mouth - eye).normalized, HitZones.RaptorPlace(near, me), Vector3.left, ref reach));
         }
 

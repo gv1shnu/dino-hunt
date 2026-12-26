@@ -97,7 +97,7 @@ namespace DinoHunt.View
             _health = Fit(MenuUi.Label(left, "Value", new Vector2(-82f, 4f), new Vector2(80f, 46f), "100", 34, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold));
             RectTransform back = MenuUi.Box(left, "Bar", MenuUi.Middle, new Vector2(40f, 0f), new Vector2(150f, 10f), new Color(1f, 1f, 1f, 0.16f));
             _healthFill = MenuUi.Box(back, "Fill", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(150f, 10f), Color.white);
-            RectTransform right = MenuUi.Box(_vitals, "Ammo", BottomRight, new Vector2(-24f, 22f), new Vector2(220f, 58f), Dim);
+            RectTransform right = MenuUi.Box(_vitals, "Ammo", BottomRight, new Vector2(-64f, 22f), new Vector2(220f, 58f), Dim);
             _ammo = Fit(MenuUi.Label(right, "Rounds", new Vector2(24f, 6f), new Vector2(160f, 40f), "", 32, Color.white, TextAnchor.MiddleRight, FontStyle.Bold));
             _weapon = MenuUi.Label(right, "Weapon", new Vector2(-62f, -14f), new Vector2(84f, 22f), "", 13, Soft, TextAnchor.MiddleLeft);
 
@@ -178,7 +178,7 @@ namespace DinoHunt.View
                 if (at < 0 || at + id.Length < message.Length && char.IsDigit(message[at + id.Length])) continue;
                 message = message.Replace(id, a == _me ? "You" : a.Team == _me.Team ? a.Name : a.Team == Team.Blue ? "a Blue soldier" : "a Red soldier");
             }
-            _said.Add((message, Time.time));
+            _said.Add((message.Replace("\u2014", "-").Replace("You is down", "You are down"), Time.time)); // the browser build's font has no long dash
             if (_said.Count > RadioLines) _said.RemoveAt(0);
             _sounds.Play(Sound.Radio, 0.25f);
         }
@@ -307,7 +307,7 @@ namespace DinoHunt.View
         {
             string text = "";
             if (_narrator.MatchOver) text = "";
-            else if (!alive) text = watching != null ? $"Watching {watching.Name}\n<size=14><color=#C8CCC8>click for the next teammate, mouse to look around</color></size>" : _dark > 0f ? "" : "Your team is down";
+            else if (!alive) text = watching != null ? $"Watching {watching.Name}\n<size=14><color=#C8CCC8>click for the next teammate, mouse to look around</color></size>" : AnyMate() ? "" : "Your team is down";
             else if (_me.CarriedEgg != null)
             {
                 bool home = (_me.Position - Home).sqrMagnitude <= _points.DeliveryRadius * _points.DeliveryRadius;
@@ -316,6 +316,14 @@ namespace DinoHunt.View
             else if (_sim.EggInReach(_me) != null) text = "<b>E</b>   pick up the egg";
             else if (!_me.Weapon.IsReloading && _me.Weapon.RifleMag <= 6 && _me.Weapon.RifleReserve > 0) text = "<b>R</b>   reload";
             if (_prompt.text != text) _prompt.text = text;
+            _prompt.rectTransform.anchoredPosition = new Vector2(0f, alive ? 215f : 60f); // clear of the gun, or of the one watched
+        }
+
+        private bool AnyMate()
+        {
+            foreach (Agent a in _sim.Agents)
+                if (a.Team == _me.Team && a.IsAlive) return true;
+            return false;
         }
 
         /// <summary>Names over teammates, and the place to go.</summary>
@@ -329,7 +337,13 @@ namespace DinoHunt.View
                 if (on.z < 1f) continue;
                 Text tag = _tags[n++];
                 tag.gameObject.SetActive(true);
-                tag.rectTransform.anchoredPosition = new Vector2(on.x / unit - 75f, on.y / unit);
+                var at0 = new Vector2(on.x / unit - 75f, on.y / unit);
+                for (int i = 0; i < n - 1; i++) // two in a row must both be readable
+                {
+                    Vector2 other = _tags[i].rectTransform.anchoredPosition;
+                    if (Mathf.Abs(other.x - at0.x) < 60f && Mathf.Abs(other.y - at0.y) < 15f) at0.y = other.y + 15f;
+                }
+                tag.rectTransform.anchoredPosition = at0;
                 string name = a.CarriedEgg != null ? a.Name + " (egg)" : a.Name;
                 if (tag.text != name) tag.text = name;
                 Color c = _teamColor; c.a = Mathf.Lerp(1f, 0.45f, on.z / 160f);
@@ -347,7 +361,7 @@ namespace DinoHunt.View
             float half = Mathf.Tan(_camera.fieldOfView * 0.5f * Mathf.Deg2Rad), w = Screen.width / unit;
             Vector2 at = local.z > 0.5f ? new Vector2(local.x / local.z / half * 360f, local.y / local.z / half * 360f) : new Vector2(local.x >= 0f ? 9999f : -9999f, 0f);
             at.x = Mathf.Clamp(at.x, -w * 0.5f + 70f, w * 0.5f - 70f);
-            at.y = Mathf.Clamp(at.y, -150f, 220f);
+            at.y = Mathf.Clamp(at.y + 30f, 60f, 220f); // clear of the crosshair
             _target.rectTransform.anchoredPosition = new Vector2(at.x + w * 0.5f - 75f, at.y + 360f);
             _target.text = $"{(carrying ? "HOME" : "NEST")}\n<size=12>{Mathf.RoundToInt(far / 2f)} m</size>";
         }

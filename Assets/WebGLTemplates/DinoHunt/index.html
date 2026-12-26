@@ -140,6 +140,9 @@
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
         showBanner: unityShowBanner,
+        // Browsers may refuse the mouse, for instance on a click right after Esc. The next click gets
+        // it; without this, Unity would stop the game with an error box.
+        errorHandler: (message) => /pointer ?lock|exited the lock/i.test(message),
         // Render at the device's pixel density but cap it: a full-window canvas at 3x on a
         // phone/retina display is a heavy GPU cost for a greybox spectator sim, and 2x is
         // already crisp. Keeps the frame rate up without a visible quality loss.
