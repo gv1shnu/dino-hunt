@@ -60,7 +60,7 @@ Update this list in every pull request, so it always says where the work stands.
 
 - [x] Fallen base level, first person, play as Blue, Red or a raptor
 - [x] Better graphics and downloads for Mac and Windows
-- [ ] Web, Windows and Mac builds pass on GitHub
+- [x] Web, Windows and Mac builds pass on GitHub
 - [ ] New version live on the website, downloads checked
 - [ ] Demo video public
 - [ ] Try the Windows version on a real Windows PC
@@ -71,6 +71,8 @@ Update this list in every pull request, so it always says where the work stands.
 - [x] A trot for the raptor, so its feet don't slide
 - [ ] Less foot sliding on the soldiers
 - [x] Version number in the game's menus and logs, and a changelog
+- [ ] A gap in the sandbag wall in front of the soldiers' start
+- [ ] Names overlapping the radio boxes when watching an AI match
 - [ ] New demo video with the version on screen
 
 **Later**
