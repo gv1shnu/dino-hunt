@@ -6,6 +6,7 @@ namespace DinoHunt.Core
     /// <summary>How AI soldiers shoot, and how they go in: at a walk, and together. The numbers are in MatchConfig and AimSkill.</summary>
     public sealed partial class Simulation
     {
+        private const float UsualWay = 158f; // from a camp to the nest on the fallen base
         private const double LosesAimAfter = 0.5; // seconds without the target in its sights
 
         private void MeasurePace()
@@ -32,13 +33,27 @@ namespace DinoHunt.Core
             return chance >= 1f || shooter.Rng.NextFloat() < chance;
         }
 
+        /// <summary>Seconds this round lasts at most. Shorter for a soldier's round, or the raptors would hardly ever keep the eggs.</summary>
+        public float TimeLimit
+        {
+            get
+            {
+                if (_person == null || _person.PlaysRaptor || Config.challenge.clock <= 0f) return Config.matchTimerSeconds;
+                float clock = Mathf.Max(45f, Config.challenge.clock + (Config.eggCount - 5) * Config.challenge.clockPerEgg);
+                float way = Vector3.Distance(_points.BlueBase, _points.Nest) + Vector3.Distance(_points.RedBase, _points.Nest);
+                clock *= Mathf.Max(0.5f, way / (2f * UsualWay));
+                return Mathf.Min(Config.matchTimerSeconds, clock);
+            }
+        }
+
         /// <summary>1 in a match without a person. See ChallengeConfig.</summary>
         private float AgainstAPerson(Agent shooter, bool raptor)
         {
             if (_person == null) return 1f;
             if (_person.PlaysRaptor) return !raptor ? 1f : ReferenceEquals(shooter.AimedAt, PlayedRaptor) ? Config.challenge.atPlayedRaptor : Config.challenge.atPack;
             if (shooter.Team == _personsTeam) return 1f;
-            return Config.challenge.rivals * (!raptor && IsPerson(shooter.AimedAt as Agent) ? Config.challenge.atPerson : 1f);
+            if (raptor) return Config.challenge.rivalsAtRaptors;
+            return Config.challenge.rivals * (IsPerson(shooter.AimedAt as Agent) ? Config.challenge.atPerson : 1f);
         }
 
         private bool IsPerson(Agent a) => a != null && _person != null && a.Id == _person.AgentId;
@@ -46,9 +61,8 @@ namespace DinoHunt.Core
         /// <summary>What one bite takes from that soldier.</summary>
         public float BiteAt(Agent prey)
         {
-            float bite = Config.clawDamage * ThroughVest(prey);
-            if (IsPerson(prey)) return bite * Config.challenge.biteAtPerson;
-            return _person != null && !_person.PlaysRaptor ? bite * Config.challenge.bites : bite;
+            if (_person == null || _person.PlaysRaptor) return Config.clawDamage * ThroughVest(prey);
+            return Config.clawDamage * (IsPerson(prey) ? Config.challenge.biteAtPerson : prey.Team == _personsTeam ? Config.challenge.bites : Config.challenge.bitesAtRivals);
         }
 
         /// <summary>The part of a blow from the AI that reaches a soldier. 1 in a match without a person, and for the person's own team.</summary>

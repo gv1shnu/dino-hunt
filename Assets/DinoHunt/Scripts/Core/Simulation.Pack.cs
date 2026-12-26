@@ -133,6 +133,8 @@ namespace DinoHunt.Core
                 return true;
             }
 
+            if (BringsEggBack(r)) return true;
+
             if (r.Target != null && !r.Committed && Clock.Time >= r.NextChoice)
             {
                 r.NextChoice = Clock.Time + 1.0;
@@ -203,6 +205,61 @@ namespace DinoHunt.Core
                 if (ClaimedByPackmate(r, i)) score -= 200f;
                 if (score > bestScore) { bestScore = score; r.StalkIndex = i; r.StalkTo = spot; }
             }
+        }
+
+        // ---- bringing eggs back ----
+
+        /// <summary>An egg on the ground is worth more than a chase, unless there is prey right in front of it.</summary>
+        private bool BringsEggBack(Raptor r)
+        {
+            if (!Config.pack.bringsEggsBack || r.Committed && r.Target != null) { r.Drags = null; return false; }
+            Egg egg = r.Drags;
+            if (egg != null && egg.State != EggState.Dropped) egg = null; // somebody snatched it
+            if (egg == null) egg = EggItFinds(r);
+            float prey = r.Target != null ? Vector3.Distance(r.Target.Position, r.Position) : float.PositiveInfinity;
+            if (egg == null || prey < Config.raptorPounceRange || r.Target?.CarriedEgg != null) { r.Drags = null; return false; }
+
+            r.State = RaptorState.Returning;
+            Vector3 before = r.Position;
+            if (r.Drags == null)
+            {
+                MoveRaptor(r, egg.Position);
+                if (Vector3.Distance(r.Position, egg.Position) < 2.5f) r.Drags = egg;
+            }
+            else
+            {
+                MoveRaptor(r, _points.Nest);
+                r.Position = Vector3.Lerp(before, r.Position, Config.pack.dragSpeed);
+                egg.Position = r.Position;
+                if (Vector3.Distance(r.Position, _points.Nest) < _points.NestRadius * 0.5f)
+                {
+                    egg.State = EggState.InNest;
+                    egg.Position = _points.Nest;
+                    egg.Stolen = false;
+                    egg.DroppedByTeam = null;
+                    r.Drags = null;
+                    Log.EggBroughtBack(r, egg);
+                }
+            }
+            Vector3 moved = r.Position - before; moved.y = 0f;
+            if (moved.sqrMagnitude > 1e-6f) r.Facing = moved.normalized;
+            return true;
+        }
+
+        private Egg EggItFinds(Raptor r)
+        {
+            Egg best = null;
+            float bestFar = Config.raptorSightRange;
+            foreach (Egg egg in _eggs)
+            {
+                if (egg.State != EggState.Dropped || Vector3.Distance(egg.Position, Territory(r)) > Config.raptorLeashDistance) continue;
+                float far = Vector3.Distance(egg.Position, r.Position);
+                if (far >= bestFar || far > Config.raptorScentRadius && !_los.CanSee(_points.Eye(r.Position), _points.Eye(egg.Position))) continue;
+                bool taken = false;
+                foreach (Raptor o in _raptors) if (o != r && o.IsAlive && o.Drags == egg) taken = true;
+                if (!taken) { bestFar = far; best = egg; }
+            }
+            return best;
         }
 
         // ---- turning away ----

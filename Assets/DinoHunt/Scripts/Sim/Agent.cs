@@ -74,6 +74,10 @@ namespace DinoHunt.Sim
         /// <summary>It goes where the person of its team goes, now and as of the last tick. See Simulation.Squad.cs.</summary>
         public bool WithPerson, WasWithPerson;
 
+        // Going round an enemy, waiting for a carrier and falling back. See Simulation.Rivals.cs.
+        public Vector3 FlankTo, AmbushTo;
+        public double FlankUntil, AmbushUntil, FallBackUntil;
+
         /// <summary>A raptor came close and has not been shaken off yet. It takes more distance to calm down than to take fright.</summary>
         public bool WaryOfRaptor;
 

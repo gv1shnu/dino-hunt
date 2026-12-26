@@ -10,7 +10,7 @@ namespace DinoHunt.Core
     [Serializable]
     public sealed class ChallengeConfig
     {
-        [Tooltip("The person is a soldier: how much of a bullet or a bite gets through what the soldiers of the other team wear. The person's own bullets always do.")]
+        [Tooltip("The person is a soldier: how much of a bullet gets through what the soldiers of the other team wear. The person's own bullets always do.")]
         public float vests = 1f;
 
         [Tooltip("The person is a raptor: how much of a bite or a bullet gets through what all soldiers wear.")]
@@ -19,8 +19,14 @@ namespace DinoHunt.Core
         [Tooltip("The person is a soldier: how well the soldiers of the other team shoot.")]
         public float rivals = 1f;
 
-        [Tooltip("The person is a soldier: how hard raptors bite everyone else, on both teams.")]
+        [Tooltip("The person is a soldier: how well the soldiers of the other team shoot at raptors.")]
+        public float rivalsAtRaptors = 1f;
+
+        [Tooltip("The person is a soldier: how hard raptors bite their teammates.")]
         public float bites = 1f;
+
+        [Tooltip("The person is a soldier: how hard raptors bite the other team.")]
+        public float bitesAtRivals = 1f;
 
         [Tooltip("The person is a raptor: how well soldiers shoot at the rest of the pack.")]
         public float atPack = 1f;
@@ -34,19 +40,25 @@ namespace DinoHunt.Core
         [Tooltip("The person is a soldier: how hard raptors bite them.")]
         public float biteAtPerson = 1f;
 
+        [Tooltip("The person is a soldier: seconds in a round with five eggs, with the camps as far from the nest as on the fallen base. What is still out then stays with the raptors. 0: the match timer.")]
+        public float clock = 0f;
+        [Tooltip("Seconds more for every egg above five, and less for every one below.")]
+        public float clockPerEgg = 8f;
+
         public ChallengeConfig Clone() => (ChallengeConfig)MemberwiseClone();
 
         /// <summary>
-        /// Measured with simulated players of average skill, who win about half their matches on Easy, a little over
-        /// a third on Normal (there are three sides) and a quarter on Hard. A raptor player lives about a minute.
+        /// Measured with simulated players of average skill, who win about two thirds of their matches on Easy, a little over
+        /// a third on Normal (there are three sides) and a quarter on Hard. The raptors win about a fifth on Normal,
+        /// which is what the short clock is for: time is on their side. A raptor player lives about a minute.
         /// </summary>
         public static ChallengeConfig For(AimLevel level)
         {
             switch (level)
             {
-                case AimLevel.Easy: return new ChallengeConfig { rivals = 1.8f, atPerson = 0.35f, vests = 0.5f, bites = 1.5f, biteAtPerson = 0.25f, padding = 0.83f, atPlayedRaptor = 0.3f };
-                case AimLevel.Hard: return new ChallengeConfig { rivals = 3.4f, atPerson = 0.6f, vests = 0.27f, bites = 1.5f, biteAtPerson = 0.4f, padding = 0.57f, atPlayedRaptor = 0.3f };
-                default: return new ChallengeConfig { rivals = 2.5f, atPerson = 0.4f, vests = 0.35f, bites = 1.5f, biteAtPerson = 0.3f, padding = 0.67f, atPlayedRaptor = 0.3f };
+                case AimLevel.Easy: return new ChallengeConfig { clock = 90f, rivals = 2.2f, atPerson = 0.35f, vests = 0.45f, biteAtPerson = 0.25f, padding = 0.83f, atPlayedRaptor = 0.3f };
+                case AimLevel.Hard: return new ChallengeConfig { clock = 75f, rivals = 3.4f, atPerson = 0.6f, vests = 0.3f, biteAtPerson = 0.4f, padding = 0.57f, atPlayedRaptor = 0.3f };
+                default: return new ChallengeConfig { clock = 75f, rivals = 2.2f, atPerson = 0.4f, vests = 0.4f, biteAtPerson = 0.3f, padding = 0.67f, atPlayedRaptor = 0.3f };
             }
         }
     }

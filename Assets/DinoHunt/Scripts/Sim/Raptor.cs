@@ -72,6 +72,9 @@ namespace DinoHunt.Sim
         /// <summary>Until when it keeps away after being shot, and from when it may be turned away again.</summary>
         public double BackOffUntil = double.NegativeInfinity, NextBackOff = double.NegativeInfinity;
 
+        /// <summary>A dropped egg it drags back to the nest, or null. A soldier can still snatch it.</summary>
+        public Egg Drags;
+
         public float HurtLately;
         public double HurtSince = double.NegativeInfinity;
 

@@ -45,6 +45,12 @@ namespace DinoHunt.Core
         [Tooltip("Seconds before it can be turned away again.")]
         public float backOffEvery = 9f;
 
+        [Header("Bringing eggs back")]
+        [Tooltip("A raptor that comes upon an egg somebody dropped drags it back to the nest.")]
+        public bool bringsEggsBack = true;
+        [Tooltip("How fast, as a share of its usual pace.")]
+        public float dragSpeed = 0.6f;
+
         [Header("Waiting")]
         [Tooltip("Seconds in one lair before it slips to another, give or take half.")]
         public float lairSeconds = 18f;

@@ -105,6 +105,10 @@ namespace DinoHunt.Logging
         public void RadioCallout(Agent a, string kind, Vector3 pos) =>
             _sink.Write(Head("radio_callout").Str("actor", Id(a)).Str("team", TeamName(a)).Str("kind", kind).Pos("pos", pos).End());
 
+        /// <summary>A raptor dragged a dropped egg back to the nest.</summary>
+        public void EggBroughtBack(Raptor r, Egg egg) =>
+            _sink.Write(Head("egg_brought_back").Str("actor", r.LogId).Str("egg", egg.LogId).End());
+
         public void EggDelivered(Agent a, Egg egg, bool stolen) =>
             _sink.Write(Head("egg_delivered").Str("actor", Id(a)).Str("team", TeamName(a)).Str("egg", egg.LogId).Bool("stolen", stolen).End());
 

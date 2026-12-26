@@ -113,7 +113,7 @@ namespace DinoHunt.View
             for (int i = 0; i < _sides.Length; i++) _sides[i].enabled = i == (int)_side;
             _keys.text = raptor
                 ? "WASD to run, C to stalk, Shift to charge, Space to leap\nLeft mouse button to bite, R to roar\nStop the eggs getting home."
-                : "WASD to run, Shift to walk, mouse to aim and shoot\nR to reload, E to pick up an egg, G to drop it\nSteal eggs from the nest and bring them home.";
+                : "WASD to run, Shift to walk, mouse to aim and shoot\nR to reload, E to pick up an egg, G to drop it\n1, 2, 3 to give your team orders. Bring the eggs home before time runs out.";
             _soldiers.Show(_setup.SoldiersPerTeam, MatchSetup.MinSoldiersPerTeam, MatchSetup.MaxSoldiersPerTeam);
             _eggs.Show(_setup.Eggs, MatchSetup.MinEggs, MatchSetup.MaxEggs);
             _raptors.Show(_setup.Raptors, raptor ? 1 : MatchSetup.MinRaptors, MatchSetup.MaxRaptors);

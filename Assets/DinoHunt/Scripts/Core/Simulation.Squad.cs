@@ -16,7 +16,7 @@ namespace DinoHunt.Core
     {
         private static readonly Vector2[] Formation =
         {
-            new Vector2(-6f, -4f), new Vector2(6f, -4f), new Vector2(-8f, 6f), new Vector2(8f, 6f),
+            new Vector2(-7f, 9f), new Vector2(8f, 8f), new Vector2(-5f, -6f), new Vector2(6f, -5f), // two where the person sees them
             new Vector2(0f, -10f), new Vector2(-12f, 0f), new Vector2(12f, 0f), new Vector2(-6f, -14f), new Vector2(6f, -14f)
         };
 

@@ -170,7 +170,7 @@ namespace DinoHunt.Core
             if (_snapshotSink != null && Config.logStateSnapshots && Clock.Tick % Config.snapshotIntervalTicks == 0)
                 WriteSnapshots();
 
-            if (!_ended && Clock.Time >= Config.matchTimerSeconds)
+            if (!_ended && Clock.Time >= TimeLimit)
                 EndMatch("timeout", WinnerByEggs());
         }
 
@@ -273,7 +273,7 @@ namespace DinoHunt.Core
             agent.Weapon.Tick(Config.fixedDeltaTime);
             UpdatePerceptionCallouts(agent);
 
-            Decision d = AsTeammate(agent, _brain.Decide(agent, _world));
+            Decision d = AsRival(agent, AsTeammate(agent, _brain.Decide(agent, _world)));
             SetIntent(agent, d.Intent);
             agent.Doing = d.Type;
             if (d.Type == ActionType.Retreat) agent.RetreatedFor += Config.fixedDeltaTime;
@@ -1282,7 +1282,7 @@ namespace DinoHunt.Core
             }
 
             double t = Clock.Time;
-            float timeLeft = Config.matchTimerSeconds - (float)t;
+            float timeLeft = TimeLimit - (float)t;
             int blueDelivered = DeliveredCount(Team.Blue);
             int redDelivered = DeliveredCount(Team.Red);
 

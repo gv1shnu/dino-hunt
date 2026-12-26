@@ -248,9 +248,11 @@ namespace DinoHunt.View
             if (_all != null) _all.text = RoundBreak.RoundsWon(_match);
             int left = 0;
             foreach (Egg e in _sim.Eggs) if (e.State != EggState.Delivered) left++;
-            int seconds = Mathf.Max(0, Mathf.CeilToInt(_sim.Config.matchTimerSeconds - (float)_sim.Clock.Time));
+            int seconds = Mathf.Max(0, Mathf.CeilToInt(_sim.TimeLimit - (float)_sim.Clock.Time));
             string round = _match.Rounds == 1 ? "" : $"Round {_match.Round} of {_match.Rounds}    ";
-            _clock.text = $"{round}{seconds / 60}:{seconds % 60:00}    {left} egg{(left == 1 ? "" : "s")} still out";
+            string time = $"{seconds / 60}:{seconds % 60:00}";
+            if (seconds <= 20) time = $"<color=#FF6A55><b>{time}</b></color>"; // what is still out then stays out
+            _clock.text = $"{round}{time}    {left} egg{(left == 1 ? "" : "s")} still out";
         }
 
         /// <summary>A name over something in the world. Two in a row must both be readable.</summary>

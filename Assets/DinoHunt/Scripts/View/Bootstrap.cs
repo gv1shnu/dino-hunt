@@ -471,7 +471,7 @@ namespace DinoHunt.View
                 if (r.IsAlive) raptorsAlive++;
 
             _narrator.StatusReport(blueAlive, redAlive, raptorsAlive, blueCarrier, redCarrier,
-                                   config.matchTimerSeconds - (float)Simulation.Clock.Time);
+                                   Simulation.TimeLimit - (float)Simulation.Clock.Time);
         }
 
         private void SyncRaptorViews()

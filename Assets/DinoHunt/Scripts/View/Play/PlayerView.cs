@@ -40,7 +40,7 @@ namespace DinoHunt.View
             view.TakeCamera(camera, 68f, raptorPlace);
             view._arms = PlayerArms.Attach(camera.transform, soldier, blue);
             view.BuildMenu("WASD to run, Shift to walk and aim steadily\nLeft mouse button to shoot, R to reload\nE to pick up an egg, G to drop it\n1 follow me, 2 hold here, 3 get an egg: again to let them go on\nEsc for this menu. The match waits.",
-                "WASD run   |   Shift walk   |   mouse aim and shoot   |   R reload   |   E egg   |   G drop   |   1 follow   2 hold   3 get an egg   |   Esc menu", onLeave);
+                "WASD run  |  Shift walk  |  mouse shoot  |  R reload  |  E egg  |  G drop  |  1 follow  2 hold  3 get egg  |  Esc menu", onLeave);
             return view;
         }
 

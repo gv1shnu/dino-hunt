@@ -29,6 +29,7 @@ namespace DinoHunt.Core
             c.challenge = challenge?.Clone();
             c.pack = pack?.Clone();
             c.squad = squad?.Clone();
+            c.rivals = rivals?.Clone();
             if (roster != null)
             {
                 c.roster = new RosterEntry[roster.Length];
@@ -249,6 +250,9 @@ namespace DinoHunt.Core
 
         [Header("Teammates of a person")]
         public SquadConfig squad = new SquadConfig();
+
+        [Header("Soldiers against a person")]
+        public RivalConfig rivals = new RivalConfig();
 
         [Header("A person in the match")]
         [Tooltip("Seconds after the person fell until they can take over a mate that is still alive.")]
