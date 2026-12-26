@@ -115,6 +115,7 @@ namespace DinoHunt.Core
                 Ground = pathfinder as IGroundCheck,
                 SightMemorySeconds = config.sightMemorySeconds
             };
+            StartPack();
         }
 
         public void Start()
@@ -153,6 +154,7 @@ namespace DinoHunt.Core
 
             ResolveSeparation();
 
+            PackLooks();
             for (int i = 0; i < _raptors.Count; i++)
                 StepRaptor(_raptors[i]);
 
@@ -560,6 +562,7 @@ namespace DinoHunt.Core
             target.LastAttackerTime = Clock.Time;
             RaptorHurt?.Invoke(target, attacker.Position);
             Log.RaptorDamage(target, amount, AgentId(attacker), Mathf.Max(0f, target.Health));
+            if (target.Health > 0f) PackmateHurt(target, amount, attacker);
 
             if (target.Health <= 0f)
             {
@@ -635,7 +638,9 @@ namespace DinoHunt.Core
             if (Vector3.Distance(r.Position, Territory(r)) > Config.raptorLeashDistance + 0.5f) // it may stand right at the end of it
                 r.Target = null;
 
-            if (r.Target == null)
+            if (Pack && StepPackmate(r)) return;
+
+            if (r.Target == null && !Pack)
             {
                 Agent prey = AcquireRaptorTarget(r);
                 if (prey != null)
@@ -666,7 +671,7 @@ namespace DinoHunt.Core
                 }
                 else
                 {
-                    MoveRaptor(r, PackApproachPoint(r));
+                    MoveRaptor(r, Pack ? PackPoint(r) : PackApproachPoint(r));
                     LieAlongCover(r);
                 }
                 return;
@@ -725,6 +730,11 @@ namespace DinoHunt.Core
         private void ScreamAt(Raptor r, Agent prey)
         {
             Log.RaptorAggro(r, prey);
+            Screech(r);
+        }
+
+        private void Screech(Raptor r)
+        {
             Log.RaptorScreech(r);
             _world.RaiseRaptorAlert(r.Position, Clock.Time, Config.raptorAlertSeconds, Config.raptorAlertRadius); // sound: bounded in time and earshot, not blocked by facing/cover
         }
@@ -928,7 +938,7 @@ namespace DinoHunt.Core
             }
 
             // Only the final rush at living prey is fast; stalking and walking home are not.
-            bool charging = r.Target != null && r.Committed && _points.StalkPoints.Length > 0;
+            bool charging = (r.Target != null && r.Committed || Clock.Time < r.BackOffUntil) && _points.StalkPoints.Length > 0;
             float budget = (charging ? Config.raptorChargeSpeed : Config.raptorSpeed) * Config.fixedDeltaTime;
             Vector3 next = r.Position;
             int guard = r.Path.Count + 1;
@@ -970,6 +980,7 @@ namespace DinoHunt.Core
             r.Facing = Flatten(target.Position - r.Position);
             Hurt?.Invoke(target, r.Position, r);
             ApplyDamage(target, BiteAt(target), r.LogId, "raptor", "claw");
+            if (Pack && !target.IsAlive) PackFeeds(r);
         }
 
         // ---- eggs ----

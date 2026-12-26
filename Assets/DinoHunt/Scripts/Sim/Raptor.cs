@@ -6,6 +6,9 @@ namespace DinoHunt.Sim
 {
     public enum RaptorState { Idle, Hunting, Returning }
 
+    /// <summary>What a raptor does in a hunt of the pack, until it charges.</summary>
+    public enum PackRole { Circle, Show, CutOff }
+
     /// <summary>
     /// A raptor: neutral hostile, team-blind, leashed to the nest. Scripted in M5 (chase / leash /
     /// return home; no pack behavior yet). Deterministic — driven by fixed timestep and the same
@@ -60,6 +63,20 @@ namespace DinoHunt.Sim
         /// <summary>Sim time the current hunt began, and when it next reconsiders which cover to use.</summary>
         public double HuntStartTime;
         public double NextStalkCheck;
+
+        // Hunting as a pack. See Simulation.Pack.cs.
+
+        public PackRole Role;
+        public Vector3 StalkTo, BackOffTo;
+
+        /// <summary>Until when it keeps away after being shot, and from when it may be turned away again.</summary>
+        public double BackOffUntil = double.NegativeInfinity, NextBackOff = double.NegativeInfinity;
+
+        public float HurtLately;
+        public double HurtSince = double.NegativeInfinity;
+
+        /// <summary>When it next thinks about better prey, and about another lair.</summary>
+        public double NextChoice, NextLair;
 
         /// <summary>Current movement goal and the pathfinder corners leading to it. Raptors route
         /// around cover like agents do instead of walking straight through it.</summary>

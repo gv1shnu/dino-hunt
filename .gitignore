@@ -74,3 +74,6 @@ scratch-compile/
 [Bb]ackup/
 [Bb]ackups/
 [Ss]cans/
+
+# Original scans and the tools that work on them
+/ArtSource/

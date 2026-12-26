@@ -27,6 +27,7 @@ namespace DinoHunt.Core
             c.personality = personality?.Clone();
             c.aim = aim?.Clone();
             c.challenge = challenge?.Clone();
+            c.pack = pack?.Clone();
             if (roster != null)
             {
                 c.roster = new RosterEntry[roster.Length];
@@ -242,6 +243,8 @@ namespace DinoHunt.Core
 
         [Header("A soldier played by a person")]
         public PlayerConfig player = new PlayerConfig();
+
+        public PackConfig pack = new PackConfig();
 
         [Header("A person in the match")]
         [Tooltip("Seconds after the person fell until they can take over a mate that is still alive.")]
