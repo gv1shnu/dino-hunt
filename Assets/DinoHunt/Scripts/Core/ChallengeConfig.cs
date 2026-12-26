@@ -44,9 +44,9 @@ namespace DinoHunt.Core
         {
             switch (level)
             {
-                case AimLevel.Easy: return new ChallengeConfig { rivals = 2.2f, atPerson = 0.35f, vests = 0.4f, bites = 1.5f, biteAtPerson = 0.45f, padding = 0.83f, atPlayedRaptor = 0.3f };
-                case AimLevel.Hard: return new ChallengeConfig { rivals = 3.8f, atPerson = 0.7f, vests = 0.22f, bites = 1.5f, biteAtPerson = 0.6f, padding = 0.57f, atPlayedRaptor = 0.3f };
-                default: return new ChallengeConfig { rivals = 3.2f, atPerson = 0.5f, vests = 0.28f, bites = 1.5f, biteAtPerson = 0.5f, padding = 0.67f, atPlayedRaptor = 0.3f };
+                case AimLevel.Easy: return new ChallengeConfig { rivals = 1.8f, atPerson = 0.35f, vests = 0.5f, bites = 1.5f, biteAtPerson = 0.25f, padding = 0.83f, atPlayedRaptor = 0.3f };
+                case AimLevel.Hard: return new ChallengeConfig { rivals = 3.4f, atPerson = 0.6f, vests = 0.27f, bites = 1.5f, biteAtPerson = 0.4f, padding = 0.57f, atPlayedRaptor = 0.3f };
+                default: return new ChallengeConfig { rivals = 2.5f, atPerson = 0.4f, vests = 0.35f, bites = 1.5f, biteAtPerson = 0.3f, padding = 0.67f, atPlayedRaptor = 0.3f };
             }
         }
     }
