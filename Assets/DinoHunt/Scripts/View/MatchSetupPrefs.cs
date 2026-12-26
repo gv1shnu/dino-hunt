@@ -15,6 +15,9 @@ namespace DinoHunt.View
         public const string EggsKey = "DinoHunt.Setup.Eggs";
         public const string RaptorsKey = "DinoHunt.Setup.Raptors";
 
+        public const string RoundsKey = "DinoHunt.Setup.Rounds";
+        public const string AimKey = "DinoHunt.Setup.Aim";
+
         public const string TeamKey = "DinoHunt.Setup.Team";
 
         /// <summary>A new key: choices saved before the fallen base became the usual map no longer count.</summary>
@@ -44,7 +47,9 @@ namespace DinoHunt.View
             return new MatchSetup(
                 PlayerPrefs.GetInt(SoldiersKey, d.SoldiersPerTeam),
                 PlayerPrefs.GetInt(EggsKey, d.Eggs),
-                PlayerPrefs.GetInt(RaptorsKey, d.Raptors));
+                PlayerPrefs.GetInt(RaptorsKey, d.Raptors),
+                PlayerPrefs.GetInt(RoundsKey, d.Rounds),
+                (AimLevel)PlayerPrefs.GetInt(AimKey, (int)d.Aim));
         }
 
         public static void Save(MatchSetup setup)
@@ -52,6 +57,8 @@ namespace DinoHunt.View
             PlayerPrefs.SetInt(SoldiersKey, setup.SoldiersPerTeam);
             PlayerPrefs.SetInt(EggsKey, setup.Eggs);
             PlayerPrefs.SetInt(RaptorsKey, setup.Raptors);
+            PlayerPrefs.SetInt(RoundsKey, setup.Rounds);
+            PlayerPrefs.SetInt(AimKey, (int)setup.Aim);
             PlayerPrefs.Save(); // a browser tab can close without a clean quit, so write now
         }
     }

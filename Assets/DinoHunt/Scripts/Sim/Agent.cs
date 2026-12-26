@@ -83,6 +83,19 @@ namespace DinoHunt.Sim
         /// <summary>Places already looked at in the search for a lost egg, one bit each. See WorldView.NextPlaceToSearch.</summary>
         public ulong Searched;
 
+        /// <summary>How fast it moved during the last tick, from 0 standing to 1 running. A runner is harder to hit.</summary>
+        public float Pace;
+        public Vector3 PlaceBefore;
+
+        // What it is aiming at, for how long without a break, and when it last did. See Simulation.Aim.cs.
+        public object AimedAt;
+        public float AimedFor;
+        public double AimedLast = double.NegativeInfinity;
+
+        /// <summary>Seconds spent waiting for the team before this trip to the nest, and whether the wait is over.</summary>
+        public float WaitedForTeam;
+        public bool GoneIn;
+
         /// <summary>Which way to the nest this soldier takes on the current trip. -1 = the map has no lanes.</summary>
         public int Lane = -1;
 
@@ -110,6 +123,7 @@ namespace DinoHunt.Sim
             Weapon = weapon;
             Intent = "spawning";
             Destination = spawn;
+            PlaceBefore = spawn;
         }
     }
 }

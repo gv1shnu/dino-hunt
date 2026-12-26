@@ -229,7 +229,7 @@ MonoBehaviour:
     raptorSpeed: 8
     clawDamage: 30
     clawRange: 3.5
-    raptorAttackInterval: 1.6
+    raptorAttackInterval: 1.55
     raptorAggroRadius: 26
     raptorSightRange: 42
     raptorScentRadius: 20

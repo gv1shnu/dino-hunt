@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using DinoHunt.Arena;
+using DinoHunt.Batch;
 using DinoHunt.Core;
 using DinoHunt.Logging;
 using DinoHunt.Sim;
@@ -16,8 +17,9 @@ namespace DinoHunt.View
     /// <summary>
     /// Entry point for a played (rendered) match. Configures the fixed timestep, builds the
     /// greybox, bakes the NavMesh, and shows the match setup screen over the arena. Once the player
-    /// presses Start it spawns the agent views (art models, or capsules as fallback) and drives the
-    /// Simulation from FixedUpdate. Each rendered frame it copies sim state onto the view transforms.
+    /// presses Start it plays the match round by round: it spawns the agent views (art models, or capsules
+    /// as fallback) and drives the round's Simulation from FixedUpdate. Each rendered frame it copies sim
+    /// state onto the view transforms. Between rounds only the units are replaced; the map stays.
     /// Going back to setup reloads the scene, so every match starts from a clean slate.
     ///
     /// Deliberately thin: it hosts and visualizes the Simulation but contains no game logic,
@@ -60,14 +62,20 @@ namespace DinoHunt.View
 
         private float _nextReportTime;
 
-        /// <summary>Null until the player starts the match from the setup screen.</summary>
+        /// <summary>The round being played. Null until the player starts the match from the setup screen.</summary>
         public Simulation Simulation { get; private set; }
+
+        private Match _match;
+        private Team? _playAs;
+        private bool _roundClosed;
+        private Transform _unitsRoot; // everyone and everything of the current round
+        private IntentOverlay _intents;
+        private ChatterOverlay _chatter;
 
         private ArenaPoints _points;
         private int _navAgentType;
         private Transform _arenaRoot;
         private SpectatorCamera _camera;
-        private bool _endMenuShown;
 
         private readonly List<Transform> _agentViews = new List<Transform>();
         private readonly List<Transform> _agentGuns = new List<Transform>();
@@ -206,38 +214,84 @@ namespace DinoHunt.View
             _logSink = CreateLogSink(config.seed, "jsonl");
             _snapshotSink = config.logStateSnapshots ? CreateLogSink(config.seed, "snapshots.csv") : null;
 #endif
-            _narrator = new MatchNarrator(config.raptorCount > 0);
-            PlayerBrain brain = _playing ? new PlayerBrain(PlayerBrain.IdFor(playAs.Value, config.teamSize)) : null;
-            var eventSink = new MultiSink(_logSink, _narrator); // file log + live radio/commentary
-            Simulation = new Simulation(config, _points, new NavMeshPathfinder(NavClearance * 2f, _navAgentType), new RaycastLineOfSight(), eventSink, _snapshotSink, brain);
-            _agentWas = new Vector3[Simulation.Agents.Count];
-            _raptorWas = new Vector3[Simulation.Raptors.Count];
-            RememberPlaces();
-            Simulation.ShotFired += OnShotFired;
+            _playAs = playAs;
+            _match = new Match(config, _points, new NavMeshPathfinder(NavClearance * 2f, _navAgentType), new RaycastLineOfSight(),
+                _logSink, _snapshotSink, MatchReplay.Settings(config, layout, "navmesh"));
             if (soldierModel.HasModel || raptorModel.HasModel) EnsureModelLighting();
-            SpawnAgentViews();
-            SpawnEggViews();
-            SpawnRaptorViews();
+            _camera.gameObject.AddComponent<ScoreboardOverlay>().Init(_match, NameOf);
 
-            var scoreboard = _camera.gameObject.AddComponent<ScoreboardOverlay>();
-            scoreboard.Init(_narrator, NameOf);
-            if (_playing)
-            {
-                _player = PlayerView.Begin(_camera.GetComponent<Camera>(), Simulation, brain, _points, _narrator,
-                    playAs == Team.Blue ? blueTeamTint : redTeamTint, r => OnGround(RaptorPlace(r, r.Position)), ReloadScene);
-                _agentViews[brain.AgentId].gameObject.SetActive(false); // seen from inside
-            }
-            else WatchFromAbove();
-
-            Simulation.Start();
+            StartRound();
 
             Debug.Log($"[DinoHunt] Match started. seed={config.seed} dt={config.fixedDeltaTime:F5} " +
-                      $"teamSize={config.teamSize} agents={Simulation.Agents.Count} " +
+                      $"teamSize={config.teamSize} agents={Simulation.Agents.Count} rounds={_match.Rounds} " +
                       $"eggs={config.eggCount} raptors={config.raptorCount} timer={config.matchTimerSeconds}s");
             if (_logSink != null)
                 Debug.Log($"[DinoHunt] Event log: {_logSink.Path}");
             if (_snapshotSink != null)
                 Debug.Log($"[DinoHunt] Training snapshots: {_snapshotSink.Path}");
+        }
+
+        /// <summary>Everyone back at camp, a full nest, and the clock at zero.</summary>
+        private void StartRound()
+        {
+            ClearRound();
+            _narrator = new MatchNarrator(config.raptorCount > 0); // live radio and commentary
+            PlayerBrain brain = _playing ? new PlayerBrain(PlayerBrain.IdFor(_playAs.Value, config.teamSize)) : null;
+            bool wasSwapped = _match.Swapped;
+            Simulation = _match.NextRound(brain, _narrator);
+            if (_match.Swapped != wasSwapped) ChangeCampColors();
+            _roundClosed = false;
+            _nextReportTime = 0f;
+            _agentWas = new Vector3[Simulation.Agents.Count];
+            _raptorWas = new Vector3[Simulation.Raptors.Count];
+            RememberPlaces();
+            Simulation.ShotFired += OnShotFired;
+            _unitsRoot = new GameObject("Round " + _match.Round).transform;
+            SpawnAgentViews();
+            SpawnEggViews();
+            SpawnRaptorViews();
+
+            Simulation.Start();
+            if (_playing)
+            {
+                if (_player == null)
+                    _player = PlayerView.Begin(_camera.GetComponent<Camera>(), _playAs == Team.Blue ? blueTeamTint : redTeamTint,
+                        r => OnGround(RaptorPlace(r, r.Position)), ReloadScene);
+                _player.Enter(_match, brain, _narrator);
+                _agentViews[brain.AgentId].gameObject.SetActive(false); // seen from inside
+            }
+            else WatchFromAbove();
+        }
+
+        private void ClearRound()
+        {
+            if (Simulation == null) return;
+            Simulation.ShotFired -= OnShotFired;
+            Destroy(_unitsRoot.gameObject);
+            _agentViews.Clear(); _agentGuns.Clear(); _agentModels.Clear(); _lastAgentCooldown.Clear();
+            _raptorViews.Clear(); _raptorModels.Clear(); _lastRaptorCooldown.Clear(); _raptorLeapt.Clear();
+            _eggViews.Clear();
+        }
+
+        /// <summary>The round has just ended: count it, then either pause and go on, or show how the match went.</summary>
+        private void CloseRound()
+        {
+            _roundClosed = true;
+            RoundResult result = _match.EndRound();
+            Debug.Log($"[DinoHunt] Round {result.Number} over: {result.Stats.Winner ?? "draw"}, eggs {result.Stats.BlueEggs}-{result.Stats.RedEggs}, " +
+                      $"{result.Stats.DurationSeconds:F0}s, {result.Stats.EndReason}");
+            if (_match.Over) ShowEndMenu();
+            else RoundBreak.Show(_match, result, NameOf, StartRound);
+        }
+
+        /// <summary>Each camp shows its team's colour: flags on the fallen base, a painted floor in the random arena.</summary>
+        private void ChangeCampColors()
+        {
+            BaseScenery.ShowCamps(_arenaRoot, _match.Swapped);
+            Transform blue = _arenaRoot.Find("BlueBase"), red = _arenaRoot.Find("RedBase");
+            if (blue == null || red == null) return;
+            Renderer a = blue.GetComponent<Renderer>(), b = red.GetComponent<Renderer>();
+            (a.sharedMaterial, b.sharedMaterial) = (b.sharedMaterial, a.sharedMaterial);
         }
 
         private string NameOf(string logId)
@@ -251,11 +305,11 @@ namespace DinoHunt.View
         {
             _camera.GetComponent<FreeCameraController>().enabled = true;
 
-            var overlay = _camera.gameObject.AddComponent<IntentOverlay>();
-            overlay.Init(_camera.GetComponent<Camera>(), Simulation.Agents, Simulation.Raptors);
+            if (_intents == null) _intents = _camera.gameObject.AddComponent<IntentOverlay>();
+            _intents.Init(_camera.GetComponent<Camera>(), Simulation.Agents, Simulation.Raptors);
 
-            var chatter = _camera.gameObject.AddComponent<ChatterOverlay>();
-            chatter.Init(_narrator);
+            if (_chatter == null) _chatter = _camera.gameObject.AddComponent<ChatterOverlay>();
+            _chatter.Init(_narrator);
         }
 
         private void FixedUpdate()
@@ -275,7 +329,7 @@ namespace DinoHunt.View
 
         /// <summary>A raptor is drawn no closer than its own length allows, or its head would be inside the player's.</summary>
         private Vector3 RaptorPlace(Raptor raptor, Vector3 at) =>
-            _player != null && _player.Alive ? HitZones.RaptorPlace(at, _player.Place) : at;
+            _player != null && _player.Ready && _player.Alive ? HitZones.RaptorPlace(at, _player.Place) : at;
 
         private void Update()
         {
@@ -318,13 +372,12 @@ namespace DinoHunt.View
             SyncRaptorViews();
             UpdateCommentaryReport();
 
-            if (!Simulation.IsRunning && !_endMenuShown) ShowEndMenu();
+            if (!Simulation.IsRunning && !_roundClosed) CloseRound();
         }
 
         /// <summary>The button under the scoreboard that leads back to the setup screen.</summary>
         private void ShowEndMenu()
         {
-            _endMenuShown = true;
             Canvas canvas = MenuUi.CreateCanvas("EndMenu");
             Button back = MenuUi.Button(canvas.transform, "BackToSetupButton", MenuUi.BottomMiddle, new Vector2(0f, 24f),
                 new Vector2(240f, 46f), "BACK TO SETUP", 18, ReloadScene);
@@ -491,6 +544,7 @@ namespace DinoHunt.View
         private void SpawnAgentViews()
         {
             var agentsRoot = new GameObject("Agents").transform;
+            agentsRoot.SetParent(_unitsRoot, false);
             foreach (var agent in Simulation.Agents)
             {
                 // The root is what we move and rotate (to the agent's facing). Capsule + gun are
@@ -544,6 +598,7 @@ namespace DinoHunt.View
         private void SpawnRaptorViews()
         {
             var raptorsRoot = new GameObject("Raptors").transform;
+            raptorsRoot.SetParent(_unitsRoot, false);
             foreach (var raptor in Simulation.Raptors)
             {
                 var root = new GameObject($"Raptor_{raptor.Id}").transform;
@@ -574,6 +629,7 @@ namespace DinoHunt.View
         private void SpawnEggViews()
         {
             var eggsRoot = new GameObject("Eggs").transform;
+            eggsRoot.SetParent(_unitsRoot, false);
             foreach (var egg in Simulation.Eggs)
                 _eggViews.Add(MakeEgg(eggsRoot, egg.Position));
         }

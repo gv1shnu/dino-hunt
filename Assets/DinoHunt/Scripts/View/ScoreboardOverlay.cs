@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using DinoHunt.Batch;
+using DinoHunt.Core;
 using UnityEngine;
 
 namespace DinoHunt.View
@@ -17,15 +18,16 @@ namespace DinoHunt.View
     /// </summary>
     public sealed class ScoreboardOverlay : MonoBehaviour
     {
-        private MatchNarrator _narrator;
+        private Match _match;
+        private MatchResult _totals;
         private GUIStyle _title, _header, _row, _sub;
 
         private System.Func<string, string> _nameOf;
 
         /// <param name="nameOf">Turns an id from the log into a name to show.</param>
-        public void Init(MatchNarrator narrator, System.Func<string, string> nameOf)
+        public void Init(Match match, System.Func<string, string> nameOf)
         {
-            _narrator = narrator;
+            _match = match;
             _nameOf = nameOf;
         }
 
@@ -63,15 +65,15 @@ namespace DinoHunt.View
 
         private void OnGUI()
         {
-            if (_narrator == null || !_narrator.MatchOver) return;
-            MatchResult r = _narrator.FinalResult;
-            if (r == null) return;
+            if (_match == null || !_match.Over) return;
+            MatchResult r = _totals ?? (_totals = _match.Totals()); // of all rounds together
+            bool single = _match.Rounds == 1;
 
             EnsureStyles();
             GuiScale.Apply();
 
             const float w = 720f, rowHeight = 19f;
-            float h = Mathf.Max(420f, 150f + r.Agents.Count * rowHeight); // grows for bigger teams
+            float h = Mathf.Max(420f, (single ? 150f : 200f) + r.Agents.Count * rowHeight); // grows for bigger teams
             var panel = new Rect((GuiScale.Width - w) * 0.5f, (GuiScale.Height - h) * 0.5f, w, h);
 
             var prev = GUI.color;
@@ -80,14 +82,19 @@ namespace DinoHunt.View
             GUI.color = prev;
 
             // ---- winner ----
-            _title.normal.textColor = WinnerColor(_narrator.Winner);
-            GUI.Label(new Rect(panel.x, panel.y + 16f, w, 34f), WinnerText(_narrator.Winner), _title);
+            _title.normal.textColor = WinnerColor(_match.Winner);
+            GUI.Label(new Rect(panel.x, panel.y + 16f, w, 34f), WinnerText(_match.Winner), _title);
             GUI.Label(new Rect(panel.x, panel.y + 50f, w, 20f),
-                $"{_narrator.EndReason.Replace('_', ' ')}    ·    eggs  Blue {r.BlueEggs} – {r.RedEggs} Red    ·    " +
+                (single ? _match.Results[0].Stats.EndReason.Replace('_', ' ') : Why()) + $"    ·    eggs  Blue {r.BlueEggs} - {r.RedEggs} Red    ·    " +
                 $"{r.DurationSeconds:F0}s    ·    raptors killed {r.RaptorsKilled}", _sub);
+            float y = panel.y + 88f;
+            if (!single)
+            {
+                GUI.Label(new Rect(panel.x, panel.y + 74f, w, 20f), RoundByRound(), _sub);
+                y += 24f;
+            }
 
             // ---- table ----
-            float y = panel.y + 88f;
             float x = panel.x + 24f;
             DrawRow(x, y, "AGENT", "TEAM", "DELIV", "STOLE", "KILLS", "D:ENEMY", "D:RAPTOR", "RAPT", "DEL%", _header);
             y += 20f;
@@ -110,9 +117,10 @@ namespace DinoHunt.View
                 _row.normal.textColor = a.Team == "red"
                     ? new Color(1f, 0.60f, 0.55f)
                     : new Color(0.62f, 0.80f, 1f);
-                if (!a.Survived) _row.normal.textColor *= 0.62f; // the dead read dimmer
+                bool fell = single && !a.Survived;
+                if (fell) _row.normal.textColor *= 0.62f; // the dead read dimmer
 
-                DrawRow(x, y, _nameOf(a.Id) + (a.Survived ? "" : " †"), a.Team,
+                DrawRow(x, y, _nameOf(a.Id) + (fell ? " †" : ""), a.Team,
                         a.EggsDelivered.ToString(), a.EggsStolen.ToString(), a.Kills.ToString(),
                         a.DeathByEnemy.ToString(), a.DeathByRaptor.ToString(),
                         a.RaptorsDowned.ToString(), $"{a.DeliveryRate:P0}", _row);
@@ -121,6 +129,24 @@ namespace DinoHunt.View
 
             GUI.Label(new Rect(panel.x, panel.y + h - 28f, w, 18f),
                 "delivery rate = eggs delivered ÷ eggs taken    ·    points and kills are never summed", _sub);
+        }
+
+        private string Why()
+        {
+            if (_match.Winner == null) return "level on eggs and on rounds";
+            if (_match.Winner == "raptors") return "not one egg left the nest for good";
+            return _match.DecidedBy == "rounds" ? "level on eggs, so the most rounds decide" : "most eggs over all rounds";
+        }
+
+        private string RoundByRound()
+        {
+            var parts = new List<string>();
+            foreach (RoundResult r in _match.Results)
+            {
+                string who = r.Stats.Winner == null ? "nobody" : char.ToUpperInvariant(r.Stats.Winner[0]) + r.Stats.Winner.Substring(1);
+                parts.Add($"Round {r.Number}: {who} ({r.Stats.BlueEggs} - {r.Stats.RedEggs})");
+            }
+            return string.Join("    ·    ", parts);
         }
 
         private static void DrawRow(float x, float y, string a, string b, string c, string d,

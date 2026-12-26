@@ -18,6 +18,9 @@ namespace DinoHunt.View
         private static readonly Color Dim = new Color(0.05f, 0.06f, 0.08f, 0.62f), Soft = new Color(0.80f, 0.82f, 0.80f), Warn = new Color(1f, 0.42f, 0.30f), Gold = new Color(1f, 0.82f, 0.35f);
         private static readonly Vector2 BottomLeft = Vector2.zero, BottomRight = new Vector2(1f, 0f), TopMiddle = new Vector2(0.5f, 1f);
 
+        private Match _match;
+        private int _blueBefore, _redBefore; // eggs from the rounds before this one
+        private Text _all;                   // the score of the whole match, when it has several rounds
         private Simulation _sim;
         private Agent _me;
         private ArenaPoints _points;
@@ -37,14 +40,17 @@ namespace DinoHunt.View
         private Texture2D _vignetteArt, _clawArt;
         private Color _teamColor;
 
-        public static PlayerHud Show(Camera camera, Simulation sim, Agent me, ArenaPoints points, MatchNarrator narrator, GameSounds sounds)
+        public static PlayerHud Show(Camera camera, Match match, Agent me, MatchNarrator narrator, GameSounds sounds)
         {
             var hud = MenuUi.CreateCanvas("PlayerHud").gameObject.AddComponent<PlayerHud>();
             hud.GetComponent<GraphicRaycaster>().enabled = false;
             hud._camera = camera;
-            hud._sim = sim;
+            hud._match = match;
+            hud._blueBefore = match.BlueEggs;
+            hud._redBefore = match.RedEggs;
+            hud._sim = match.Sim;
             hud._me = me;
-            hud._points = points;
+            hud._points = match.Points;
             hud._narrator = narrator;
             hud._sounds = sounds;
             hud._teamColor = me.Team == Team.Blue ? new Color(0.55f, 0.76f, 1f) : new Color(1f, 0.60f, 0.54f);
@@ -101,9 +107,15 @@ namespace DinoHunt.View
             _ammo = Fit(MenuUi.Label(right, "Rounds", new Vector2(24f, 6f), new Vector2(160f, 40f), "", 32, Color.white, TextAnchor.MiddleRight, FontStyle.Bold));
             _weapon = MenuUi.Label(right, "Weapon", new Vector2(-62f, -14f), new Vector2(84f, 22f), "", 13, Soft, TextAnchor.MiddleLeft);
 
-            RectTransform top = MenuUi.Box(transform, "Score", TopMiddle, new Vector2(0f, -12f), new Vector2(330f, 58f), Dim);
-            _score = Fit(MenuUi.Label(top, "Eggs", new Vector2(0f, 9f), new Vector2(320f, 34f), "", 25, Color.white, style: FontStyle.Bold));
-            _clock = MenuUi.Label(top, "Clock", new Vector2(0f, -17f), new Vector2(320f, 20f), "", 13, Soft);
+            RectTransform top = MenuUi.Box(transform, "Score", TopMiddle, new Vector2(0f, -12f), new Vector2(330f, _match.Rounds == 1 ? 58f : 80f), Dim);
+            float up = _match.Rounds == 1 ? 0f : 11f;
+            _score = Fit(MenuUi.Label(top, "Eggs", new Vector2(0f, 9f + up), new Vector2(320f, 34f), "", 25, Color.white, style: FontStyle.Bold));
+            _clock = MenuUi.Label(top, "Clock", new Vector2(0f, -17f + up), new Vector2(320f, 20f), "", 13, Soft);
+            if (_match.Rounds > 1)
+            {
+                _all = MenuUi.Label(top, "Match", new Vector2(0f, -26f), new Vector2(320f, 20f), "", 13, Soft);
+                _all.supportRichText = true;
+            }
 
             _squad = Words(new Vector2(0f, 1f), new Vector2(24f, -14f), new Vector2(240f, 260f), 14, Soft, TextAnchor.UpperLeft);
             _radio = Words(BottomLeft, new Vector2(24f, 96f), new Vector2(400f, 130f), 15, _teamColor, TextAnchor.LowerLeft);
@@ -235,10 +247,12 @@ namespace DinoHunt.View
             foreach (Image m in _marker) m.enabled = _markerFor > 0f;
 
             _score.text = $"<color=#8CC2FF>BLUE  {_narrator.BlueEggs}</color>   -   <color=#FF998A>{_narrator.RedEggs}  RED</color>";
+            if (_all != null) _all.text = "Match  " + RoundBreak.Score(_blueBefore + _narrator.BlueEggs, _redBefore + _narrator.RedEggs);
             int left = 0;
             foreach (Egg e in _sim.Eggs) if (e.State != EggState.Delivered) left++;
             int seconds = Mathf.Max(0, Mathf.CeilToInt(_sim.Config.matchTimerSeconds - (float)_sim.Clock.Time));
-            _clock.text = $"{seconds / 60}:{seconds % 60:00}    {left} egg{(left == 1 ? "" : "s")} still out";
+            string round = _match.Rounds == 1 ? "" : $"Round {_match.Round} of {_match.Rounds}    ";
+            _clock.text = $"{round}{seconds / 60}:{seconds % 60:00}    {left} egg{(left == 1 ? "" : "s")} still out";
             ShowSquad(watching);
             ShowRadio();
             ShowPrompt(alive, watching);
@@ -306,7 +320,7 @@ namespace DinoHunt.View
         private void ShowPrompt(bool alive, Agent watching)
         {
             string text = "";
-            if (_narrator.MatchOver) text = "";
+            if (_narrator.MatchOver) text = ""; // the round is
             else if (!alive) text = watching != null ? $"Watching {watching.Name}\n<size=14><color=#C8CCC8>click for the next teammate, mouse to look around</color></size>" : AnyMate() ? "" : "Your team is down";
             else if (_me.CarriedEgg != null)
             {

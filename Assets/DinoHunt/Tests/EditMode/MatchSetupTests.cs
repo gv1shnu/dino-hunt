@@ -70,7 +70,7 @@ namespace DinoHunt.Tests
         [Test]
         public void Prefs_RememberTheLastChoice_AndRepairBadValues()
         {
-            string[] keys = { MatchSetupPrefs.SoldiersKey, MatchSetupPrefs.EggsKey, MatchSetupPrefs.RaptorsKey };
+            string[] keys = { MatchSetupPrefs.SoldiersKey, MatchSetupPrefs.EggsKey, MatchSetupPrefs.RaptorsKey, MatchSetupPrefs.RoundsKey, MatchSetupPrefs.AimKey };
             var saved = new Dictionary<string, int>(); // the developer's own last choice, put back below
             foreach (string k in keys)
                 if (PlayerPrefs.HasKey(k)) saved[k] = PlayerPrefs.GetInt(k);
@@ -80,7 +80,7 @@ namespace DinoHunt.Tests
                 foreach (string k in keys) PlayerPrefs.DeleteKey(k);
                 Assert.AreEqual(MatchSetup.Default, MatchSetupPrefs.Load(), "nothing saved yet");
 
-                var choice = new MatchSetup(3, 7, 0);
+                var choice = new MatchSetup(3, 7, 0, 5, AimLevel.Hard);
                 MatchSetupPrefs.Save(choice);
                 Assert.AreEqual(choice, MatchSetupPrefs.Load());
 

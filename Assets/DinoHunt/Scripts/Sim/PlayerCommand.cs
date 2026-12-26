@@ -47,6 +47,10 @@ namespace DinoHunt.Sim
         public readonly int AgentId;
         public PlayerCommand Command;
 
+        /// <summary>Commands by tick, to play a logged match again without anyone at the controls. Null = a person decides.</summary>
+        public Dictionary<int, PlayerCommand> Script;
+        private int _tick;
+
         public PlayerBrain(int agentId, IAgentBrain others = null)
         {
             AgentId = agentId;
@@ -56,9 +60,13 @@ namespace DinoHunt.Sim
         /// <summary>The soldier in the middle of a team's line, by the order the simulation creates them in.</summary>
         public static int IdFor(Team team, int teamSize) => teamSize / 2 * 2 + (team == Team.Red ? 1 : 0);
 
-        public Decision Decide(Agent agent, WorldView world) => agent.Id != AgentId
-            ? _others.Decide(agent, world)
-            : new Decision { Type = ActionType.Manual, Command = Command, Destination = agent.Position, Intent = agent.CarriedEgg != null ? "carrying (player)" : "fighting (player)" };
+        public Decision Decide(Agent agent, WorldView world)
+        {
+            if (agent.Id != AgentId) return _others.Decide(agent, world);
+            _tick++; // asked once a tick for as long as the soldier lives
+            if (Script != null && Script.TryGetValue(_tick, out PlayerCommand next)) Command = next;
+            return new Decision { Type = ActionType.Manual, Command = Command, Destination = agent.Position, Intent = agent.CarriedEgg != null ? "carrying (player)" : "fighting (player)" };
+        }
     }
 
     /// <summary>Reads a match log back into the commands of the person who played it, by tick.</summary>

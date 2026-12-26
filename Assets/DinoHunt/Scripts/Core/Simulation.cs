@@ -36,6 +36,7 @@ namespace DinoHunt.Core
         private readonly IAgentBrain _brain;
         private readonly IGroundCheck _ground; // null on open maps
         private readonly float _bodySpacing;
+        private readonly string _matchId;
         private WorldView _world;
         private readonly List<Agent> _agents = new List<Agent>();
         private readonly List<Egg> _eggs = new List<Egg>();
@@ -84,7 +85,7 @@ namespace DinoHunt.Core
 
         public Simulation(MatchConfig config, ArenaPoints points = null, IPathfinder pathfinder = null,
                           ILineOfSight los = null, IEventSink sink = null, IEventSink snapshotSink = null,
-                          IAgentBrain brain = null)
+                          IAgentBrain brain = null, string matchId = null)
         {
             Config = config;
             Clock = new SimClock(config.fixedDeltaTime);
@@ -97,7 +98,8 @@ namespace DinoHunt.Core
             _ground = tight ? pathfinder as IGroundCheck : null;
             _bodySpacing = tight ? points.TightSpacing : config.agentSeparation;
             _snapshotSink = snapshotSink;
-            Log = new EventLog(sink ?? new NullEventSink(), Clock, "m_" + config.seed, config.seed);
+            _matchId = matchId ?? "m_" + config.seed;
+            Log = new EventLog(sink ?? new NullEventSink(), Clock, _matchId, config.seed);
 
             if (_points != null)
             {
@@ -131,6 +133,7 @@ namespace DinoHunt.Core
 
             Clock.Step();
             _world.BeginTick(Clock.Time);
+            MeasurePace();
 
             // Alternate the stepping order every tick.
             //
@@ -318,6 +321,12 @@ namespace DinoHunt.Core
                 return;
             }
 
+            if (d.Type == ActionType.GrabEgg && WaitsForTeam(agent))
+            {
+                UpdateEggInteractions(agent);
+                return;
+            }
+
             // Movement-based actions (Grab / Deliver / Retreat / Flee / Regroup / Hold).
             MoveTo(agent, AlongLane(agent, d));
             UpdateEggInteractions(agent);
@@ -342,7 +351,7 @@ namespace DinoHunt.Core
             if (agent.Lane < 0 || (d.Type != ActionType.GrabEgg && d.Type != ActionType.DeliverEgg)) return d.Destination;
 
             Vector3[] lane = _points.Lanes[agent.Lane];
-            float side = agent.Team == Team.Blue ? -1f : 1f;
+            float side = (agent.Team == Team.Blue ? _points.BlueBase : _points.RedBase).x < _points.Nest.x ? -1f : 1f;
             float outward = agent.Position.x * side; // distance out from the nest on the soldier's own side
 
             if (d.Type == ActionType.GrabEgg)
@@ -494,14 +503,17 @@ namespace DinoHunt.Core
 
         private void TryShoot(Agent shooter, Agent target)
         {
+            KeepAimAt(shooter, target);
             WeaponSpec spec = shooter.Weapon.Fire();
             if (spec == null) return; // cooling down or forced to reload this tick
 
+            bool hit = Hits(shooter, target.Position, target.Pace, false);
             Log.ShotFired(shooter, spec.name, target);
-            ShotFired?.Invoke(shooter.Position, target.Position); // view-only tracer hook
+            ShotFired?.Invoke(shooter.Position, hit ? target.Position : Beside(shooter, target.Position)); // view-only tracer hook
             _lastGunfirePos = shooter.Position;                   // raptors aggro on nearby gunfire
             _lastGunfireTime = Clock.Time;
-            // Queued, not applied: see _pendingDamage. Perfect aim — range and LOS already confirmed.
+            if (!hit) return;
+            // Queued, not applied: see _pendingDamage. Range and LOS already confirmed.
             _pendingDamage.Add(new PendingDamage
             {
                 Target = target, Amount = spec.damage, AttackerId = AgentId(shooter),
@@ -523,14 +535,16 @@ namespace DinoHunt.Core
 
         private void TryShootRaptor(Agent shooter, Raptor target)
         {
+            KeepAimAt(shooter, target);
             WeaponSpec spec = shooter.Weapon.Fire();
             if (spec == null) return; // cooling down or forced to reload this tick
 
+            bool hit = Hits(shooter, target.Position, 0f, true);
             Log.ShotFired(shooter, spec.name, target.LogId);
-            ShotFired?.Invoke(shooter.Position, target.Position); // view-only tracer hook
+            ShotFired?.Invoke(shooter.Position, hit ? target.Position : Beside(shooter, target.Position)); // view-only tracer hook
             _lastGunfirePos = shooter.Position;                   // shooting a raptor is still gunfire — may wake others
             _lastGunfireTime = Clock.Time;
-            ApplyRaptorDamage(target, spec.damage, shooter);
+            if (hit) ApplyRaptorDamage(target, spec.damage, shooter);
         }
 
         private void ApplyRaptorDamage(Raptor target, float amount, Agent attacker)
@@ -1012,6 +1026,8 @@ namespace DinoHunt.Core
 
             agent.Health = Config.agentHealth; // delivery is the only heal in the game
             PickLane(agent);
+            agent.GoneIn = false; // the next trip starts with the team again
+            agent.WaitedForTeam = 0f;
 
             Log.EggDelivered(agent, egg, egg.Stolen);
             CheckAllEggsDelivered();
@@ -1160,6 +1176,7 @@ namespace DinoHunt.Core
         private void MoveAlongPath(Agent agent)
         {
             float speed = agent.CarriedEgg != null ? agent.Speed * Config.carrySpeedMultiplier : agent.Speed;
+            if (GoesCarefully(agent)) speed *= Config.carefulSpeed;
             float budget = speed * Config.fixedDeltaTime;
 
             int guard = agent.Path.Count + 1;
@@ -1233,7 +1250,6 @@ namespace DinoHunt.Core
             float timeLeft = Config.matchTimerSeconds - (float)t;
             int blueDelivered = DeliveredCount(Team.Blue);
             int redDelivered = DeliveredCount(Team.Red);
-            string matchId = "m_" + Config.seed;
 
             for (int i = 0; i < _agents.Count; i++)
             {
@@ -1248,7 +1264,7 @@ namespace DinoHunt.Core
                 var inv = CultureInfo.InvariantCulture;
                 _snapshotRow.Clear();
                 _snapshotRow.Append(t.ToString("0.###", inv)).Append(',')
-                    .Append(matchId).Append(',')
+                    .Append(_matchId).Append(',')
                     .Append(TeamName(a)).Append('_').Append(a.Id).Append(',')
                     .Append(TeamName(a)).Append(',')
                     .Append(a.Position.x.ToString("0.##", inv)).Append(',')

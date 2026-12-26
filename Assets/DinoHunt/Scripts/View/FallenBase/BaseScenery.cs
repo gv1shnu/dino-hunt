@@ -75,7 +75,8 @@ namespace DinoHunt.View
             _kit.At = Matrix4x4.identity;
             _kit.Finish("Structures", parent, surface);
 
-            TeamColours(parent, surface);
+            TeamColours(parent, surface, "Team colours", false);
+            TeamColours(parent, surface, "Team colours swapped", true).gameObject.SetActive(false);
             _kit = null;
         }
 
@@ -424,12 +425,21 @@ namespace DinoHunt.View
 
         // ---- whose camp is it ----
 
-        private static void TeamColours(Transform parent, Material surface)
+        /// <summary>Show the flags for the camps as they are, or for the teams having changed over.</summary>
+        public static void ShowCamps(Transform root, bool swapped)
+        {
+            Transform scenery = root.Find("Scenery");
+            if (scenery == null) return;
+            scenery.Find("Team colours").gameObject.SetActive(!swapped);
+            scenery.Find("Team colours swapped").gameObject.SetActive(swapped);
+        }
+
+        private static Transform TeamColours(Transform parent, Material surface, string name, bool swapped)
         {
             _kit = new MeshKit { Mirror = false, Detail = 0.4f };
             foreach (bool red in new[] { false, true })
             {
-                var cloth = red ? new Skin(SurfaceKind.Cloth, 0.42f, 0.035f, 0.03f, 0.1f) : new Skin(SurfaceKind.Cloth, 0.03f, 0.11f, 0.42f, 0.1f);
+                var cloth = red != swapped ? new Skin(SurfaceKind.Cloth, 0.42f, 0.035f, 0.03f, 0.1f) : new Skin(SurfaceKind.Cloth, 0.03f, 0.11f, 0.42f, 0.1f);
                 float Side(float x) => red ? FallenBaseMap.Width - x : x;
                 foreach (float y in new[] { 38.3f, 52.7f }) // at the ends of the sandbag walls
                 {
@@ -446,7 +456,7 @@ namespace DinoHunt.View
                     foreach (float s in new[] { -1f, 1f })
                         _kit.Sheet(V(Side(4.4f), 2.2f, y + s * 0.55f), V(Side(9.6f), 2.2f, y + s * 0.55f), V(Side(9.6f), 1.9f, y + s * 0.92f), V(Side(4.4f), 1.9f, y + s * 0.92f), cloth);
             }
-            _kit.Finish("Team colours", parent, surface);
+            return _kit.Finish(name, parent, surface);
         }
     }
 }

@@ -20,6 +20,7 @@ namespace DinoHunt.View
         private const float Falling = 2.6f;           // seconds on the ground before watching the others
 
         private Camera _camera;
+        private Match _match;
         private Simulation _sim;
         private PlayerBrain _brain;
         private Agent _me;
@@ -52,6 +53,10 @@ namespace DinoHunt.View
         private Agent _watched;
         private float _watchedDied, _orbitYaw, _orbitPitch = 12f, _lastLooked = -9f;
 
+        private bool _menuAfterBreak; // the player let go of the mouse between rounds
+
+        /// <summary>In a round, rather than only just made.</summary>
+        public bool Ready => _me != null;
         public bool Alive => _me.IsAlive;
 
         /// <summary>Where the player stands, between two ticks of the simulation.</summary>
@@ -60,38 +65,63 @@ namespace DinoHunt.View
         /// <summary>How far the picture is between the last tick but one and the last.</summary>
         public static float Blend => Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime);
 
-        public static PlayerView Begin(Camera camera, Simulation sim, PlayerBrain brain, ArenaPoints points, MatchNarrator narrator, Color team,
-                                       Func<Raptor, Vector3> raptorPlace, Action onLeave)
+        /// <summary>Once for a match. Call Enter for each round.</summary>
+        public static PlayerView Begin(Camera camera, Color team, Func<Raptor, Vector3> raptorPlace, Action onLeave)
         {
             foreach (var other in camera.GetComponents<MonoBehaviour>())
                 if (other is SpectatorCamera || other is FreeCameraController) other.enabled = false;
 
             var view = camera.gameObject.AddComponent<PlayerView>();
             view._camera = camera;
-            view._sim = sim;
-            view._brain = brain;
-            view._me = sim.Agents[brain.AgentId];
-            view._points = points;
-            view._narrator = narrator;
             view._raptorPlace = raptorPlace;
             view._sounds = GameSounds.Create(camera);
             view._arms = PlayerArms.Attach(camera.transform, team);
-            view._hud = PlayerHud.Show(camera, sim, view._me, points, narrator, view._sounds);
-            view._was = view._is = view._me.Position;
-            view._yaw = Quaternion.LookRotation(view._me.Facing).eulerAngles.y;
-            view._eyeY = points.Eye(view._is).y;
-            view._health = Mathf.CeilToInt(view._me.Health);
             camera.orthographic = false;
             camera.fieldOfView = 68f;
             camera.nearClipPlane = 0.12f;
 
-            sim.PlayerFired += view.OnFired;
-            sim.Hurt += view.OnHurt;
-            sim.ShotFired += view.OnShotNearby;
             view.BuildMenu(onLeave);
-            view.Capture(true); // the click on the setup screen allows it
-            view._hud.Announce(view._me.Team == Team.Blue ? "YOU ARE ON THE BLUE TEAM" : "YOU ARE ON THE RED TEAM", Color.white, 4f);
             return view;
+        }
+
+        /// <summary>Take over the soldier of a new round, with everything from the last one forgotten.</summary>
+        public void Enter(Match match, PlayerBrain brain, MatchNarrator narrator)
+        {
+            Unhook();
+            _match = match;
+            _sim = match.Sim;
+            _points = match.Points;
+            _brain = brain;
+            _narrator = narrator;
+            _me = _sim.Agents[brain.AgentId];
+            _was = _is = _me.Position;
+            _yaw = Quaternion.LookRotation(_me.Facing).eulerAngles.y;
+            _pitch = 0f;
+            _eyeY = _points.Eye(_is).y;
+            _health = Mathf.CeilToInt(_me.Health);
+            _recoil = _look = Vector2.zero;
+            _knock = _knockSpeed = Vector3.zero;
+            _pressed = PlayerKeys.None;
+            _strode = _beat = 0f;
+            _reloading = false;
+            _diedAt = -1f;
+            _hurtAt = _lastLooked = -99f;
+            _orbitPitch = 12f;
+            _watched = null;
+            _warned.Clear();
+            _trod.Clear();
+            _seen.Clear();
+
+            if (_hud != null) Destroy(_hud.gameObject);
+            _hud = PlayerHud.Show(_camera, match, _me, narrator, _sounds);
+            _sim.PlayerFired += OnFired;
+            _sim.Hurt += OnHurt;
+            _sim.ShotFired += OnShotNearby;
+
+            Capture(!_menuAfterBreak); // the click on the setup screen allows it, and between rounds it was never given back
+            _menuAfterBreak = false;
+            string team = _me.Team == Team.Blue ? "YOU ARE ON THE BLUE TEAM" : "YOU ARE ON THE RED TEAM";
+            _hud.Announce(match.Round == 1 ? team : match.Round == match.Rounds ? "LAST ROUND" : "ROUND " + match.Round, Color.white, 4f);
         }
 
         private void BuildMenu(Action onLeave)
@@ -128,7 +158,9 @@ namespace DinoHunt.View
         /// <summary>Another window or tab came to the front: stop and be quiet until the player is back.</summary>
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused && _pauseMenu != null && _sim.IsRunning && !_pauseMenu.activeSelf) Capture(false);
+            if (focused || !Ready) return;
+            if (!_sim.IsRunning) _menuAfterBreak = !_match.Over;
+            else if (!_pauseMenu.activeSelf) Capture(false);
         }
 
         // ---- into the simulation ----
@@ -224,9 +256,16 @@ namespace DinoHunt.View
         private void Update()
         {
             Keyboard kb = Keyboard.current;
-            if (kb == null) return;
+            if (kb == null || !Ready) return;
             Mouse mouse = Mouse.current;
 
+            if (!_sim.IsRunning && !_match.Over) // between rounds: keep the mouse, unless the player takes it back
+            {
+                if (kb.escapeKey.wasPressedThisFrame || _captured && Cursor.lockState != CursorLockMode.Locked) _menuAfterBreak = true;
+                _hint.SetActive(false);
+                _look = Vector2.zero;
+                return;
+            }
             if (!_sim.IsRunning)
             {
                 if (Cursor.lockState == CursorLockMode.Locked || _pauseMenu.activeSelf) Capture(false);
@@ -261,6 +300,7 @@ namespace DinoHunt.View
 
         private void LateUpdate()
         {
+            if (!Ready) return;
             float dt = Time.deltaTime;
             for (float left = dt; left > 0f; left -= 0.004f) // the head comes back upright by itself
             {
@@ -419,6 +459,11 @@ namespace DinoHunt.View
             Time.timeScale = 1f;
             AudioListener.pause = false;
             AudioListener.volume = 1f;
+            Unhook();
+        }
+
+        private void Unhook()
+        {
             if (_sim == null) return;
             _sim.PlayerFired -= OnFired;
             _sim.Hurt -= OnHurt;

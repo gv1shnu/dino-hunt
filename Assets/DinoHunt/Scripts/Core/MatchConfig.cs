@@ -25,6 +25,7 @@ namespace DinoHunt.Core
         {
             var c = (MatchConfig)MemberwiseClone();
             c.personality = personality?.Clone();
+            c.aim = aim?.Clone();
             if (roster != null)
             {
                 c.roster = new RosterEntry[roster.Length];
@@ -39,6 +40,10 @@ namespace DinoHunt.Core
 
         [Tooltip("Fixed simulation timestep in seconds (1/60 = 0.0166...). Never use Time.deltaTime in sim logic.")]
         public float fixedDeltaTime = 1f / 60f;
+
+        [Header("Rounds")]
+        [Tooltip("Rounds in a match: everyone comes back each round, the camps swap, and the most eggs over all rounds wins. See Match.")]
+        public int rounds = 3;
 
         [Header("Teams")]
         [Tooltip("Agents per team. 3 = a proper skirmish; a death no longer instantly ends the match.")]
@@ -75,6 +80,19 @@ namespace DinoHunt.Core
         [Tooltip("Distance to a dropped egg within which an agent picks it up.")]
         public float pickupRadius = 3f;
 
+        [Header("Going in as a team")]
+        [Tooltip("This far from the nest soldiers wait for the rest of the team before the first trip in and after each delivery. 0 = nobody waits.")]
+        public float rallyRadius = 70f;
+
+        [Tooltip("The longest anyone waits there, in seconds.")]
+        public float rallySeconds = 20f;
+
+        [Tooltip("Within this distance of the nest soldiers without an egg advance carefully. 0 = they run all the way.")]
+        public float carefulRadius = 60f;
+
+        [Tooltip("Speed of the careful advance, times the running speed.")]
+        public float carefulSpeed = 0.5f;
+
         [Header("Timing")]
         [Tooltip("Match timer in seconds — a backstop that should almost never fire. Large so the map isn't distance-constrained; resolves by eggs delivered if it fires.")]
         public float matchTimerSeconds = 900f;
@@ -95,8 +113,8 @@ namespace DinoHunt.Core
         [Tooltip("Melee reach of the claw.")]
         public float clawRange = 3.5f;
 
-        [Tooltip("Seconds between claw strikes. 1.6 keeps the raptors to about 43% of deaths and a third of wins on the fallen base; at 1 they won nearly half.")]
-        public float raptorAttackInterval = 1.6f;
+        [Tooltip("Seconds between claw strikes. 1.55 lets the raptors win a bit over a quarter of the rounds on the fallen base, now that soldiers miss and go in together.")]
+        public float raptorAttackInterval = 1.55f;
 
         [Tooltip("An agent within this distance of the nest wakes the raptor.")]
         public float raptorAggroRadius = 26f;
@@ -201,6 +219,9 @@ namespace DinoHunt.Core
         [Header("Combat")]
         [Tooltip("Agent starting health. Delivery is the only heal (added later); damage is permanent.")]
         public float agentHealth = 100f;
+
+        [Tooltip("How well the AI soldiers shoot, on both teams.")]
+        public AimSkill aim = new AimSkill();
 
         [Tooltip("Primary weapon: finite 90-round pool (30 mag + 60 reserve), long TTK.")]
         public WeaponSpec rifle = new WeaponSpec();

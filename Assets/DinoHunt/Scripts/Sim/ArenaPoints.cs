@@ -53,14 +53,23 @@ namespace DinoHunt.Sim
         public float TightSpacing;
 
         /// <summary>
-        /// Ways to the nest, each a list of waypoints from the blue base inwards; red uses the mirror
-        /// image. Every soldier picks one per trip. Empty = everyone takes the shortest way.
+        /// Ways to the nest, each a list of waypoints from the camp on the left inwards; the other camp
+        /// uses the mirror image. Every soldier picks one per trip. Empty = everyone takes the shortest way.
         /// </summary>
         public Vector3[][] Lanes = new Vector3[0][];
 
         /// <summary>Where the eyes of a unit standing at this spot are.</summary>
         public Vector3 Eye(Vector3 position) =>
             position + Vector3.up * (GroundHeight == null ? EyeHeight : EyeHeight + GroundHeight(position));
+
+        /// <summary>The same map with the two camps changed over.</summary>
+        public ArenaPoints Swapped()
+        {
+            var p = (ArenaPoints)MemberwiseClone();
+            p.BlueBase = RedBase;
+            p.RedBase = BlueBase;
+            return p;
+        }
 
         /// <summary>Lateral spacing between teammates spawned at the same base.</summary>
         public float SpawnSpacing = 3f;
