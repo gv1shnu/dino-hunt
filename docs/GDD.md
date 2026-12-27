@@ -1,5 +1,7 @@
 # Dino Hunt — Game Design Document
 
+> Mostly written for the watch-only version. Since December 2026 people play the game: see [CONTINUATION.md](CONTINUATION.md) for the newer decisions.
+
 **Status:** in development — simulation feature-complete, art and experiments remaining
 **Type:** AI research project — autonomous agents, no human player
 **Engine:** Unity (3D project, angled spectator camera, primitive geometry pending art)
