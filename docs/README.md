@@ -1,5 +1,8 @@
 # Dino Hunt — Documentation
 
+> **Start with [CONTINUATION.md](CONTINUATION.md).** Since December 2026 this is a first-person game people play. The text below
+> describes the earlier version, a match you only watch.
+
 **Dino Hunt is an AI ecosystem sandbox.** Two teams of autonomous agents raid a raptor nest to steal
 eggs and carry them home, while raptors — hostile to both teams — hunt whoever is most isolated.
 A human watches. A human never plays.
@@ -18,7 +21,8 @@ A human watches. A human never plays.
 | **[RESEARCH.md](RESEARCH.md)** | The four research questions, the method, and what the data actually says so far. |
 | **[BATCH.md](BATCH.md)** | How to run thousands of matches without watching any of them. |
 | **[PYTHON.md](PYTHON.md)** | The plan for Python-side search, learning, and analysis. |
-| **[CONTINUATION.md](CONTINUATION.md)** | Handoff prompt for picking this up on another machine. |
+| **[CONTINUATION.md](CONTINUATION.md)** | Where the project stands, what was decided, and how to pick it up again. |
+| **[BUILD-PLAN.md](BUILD-PLAN.md)** | The plan for the played game, with multiplayer and the asset list. Kept for reference. |
 
 If you read one thing after this page, read **DECISIONS.md** — it is the reasoning that the code
 cannot tell you.

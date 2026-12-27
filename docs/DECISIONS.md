@@ -1,5 +1,7 @@
 # Decisions
 
+> Mostly written for the watch-only version. Since December 2026 people play the game: see [CONTINUATION.md](CONTINUATION.md) for the newer decisions.
+
 Every locked decision, why it was made, and — where it matters — what it cost.
 
 Ordered roughly by when they were settled. **Conflicts are called out explicitly**, because a
