@@ -7,6 +7,7 @@ Written 27 December 2026, after v0.1 went live.
 
 - **Dino Hunt is now a game people play**, in first person: Blue soldiers and Red soldiers steal eggs, one raptor family defends them. A person plays one of them, the computer plays the rest. It began as a match you only watch; "Watch an AI match" is still in the menu.
 - **v0.1.0 is live** at https://www.vishnugandarapu.in/dino-hunt/, with downloads for Mac and Windows.
+- **Continue on the branch `v0.2-wip`.** It holds everything in v0.1 plus the unfinished v0.2: the raptor's trot, a first match that teaches the game, the version number in the game, clearer pause and end screens, and the soldier's source files. All 234 tests passed. Its README has the newest To do list. Nobody has played the teaching match in the real game yet.
 - **Demo video:** https://youtu.be/brlU8Y6j_qY
 - **Not tested:** the Windows version on a real PC, slower computers, the real Safari browser.
 - `GDD.md`, `RESEARCH.md`, `PYTHON.md` and the first part of `DECISIONS.md` were mostly written for the watch-only version. The match rules, determinism and batch tools in them still hold; "no human player" does not.
@@ -56,7 +57,7 @@ Win rates in simulated matches on the fallen base, Easy, as a soldier: a new pla
 
 ## Models
 
-`art-source/` holds the originals, so the models can be changed without starting over. See [its README](art-source/README.md).
+`art-source/` holds the originals (the soldier's are on `v0.2-wip`), so the models can be changed without starting over. See [its README](art-source/README.md).
 
 **Licence, to settle before the game earns money:** the raptor and soldier shapes came from TRELLIS.2 (MIT). Its texture step uses nvdiffrast, which NVIDIA licenses for research and non-commercial use only (checked 26 December 2026). The raptor's colours were baked again in Blender but still come from that step. Paint or bake new textures from another source first.
 
@@ -64,6 +65,9 @@ What was tried: Tripo's free plan makes public models with no commercial use, so
 
 ## Known problems
 
+Version 0.1:
+
+- The pause menu and end table are hard to read (fixed on `v0.2-wip`).
 - Soldiers start behind a sandbag wall, so holding only W gets a new player stuck until they step sideways.
 - Soldiers' feet slide 7 to 10%.
 - Names overlap the radio boxes when watching an AI match.
