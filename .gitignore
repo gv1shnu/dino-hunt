@@ -77,3 +77,7 @@ scratch-compile/
 
 # Original scans and the tools that work on them
 /ArtSource/
+
+# The model sources are kept on purpose
+!/docs/art-source/**/*.blend
+/docs/art-source/soldier/work/

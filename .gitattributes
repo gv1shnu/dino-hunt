@@ -16,6 +16,11 @@
 # The pictures in the README are ordinary Git files, so they show without LFS
 docs/media/** -filter -diff -merge -text
 
+# Model sources and sketches never change and the builds don't need them, so they stay out of the LFS downloads
+docs/art-source/raptor/** -filter -diff -merge -text
+docs/art-source/soldier/** -filter -diff -merge -text
+docs/design/** -filter -diff -merge -text
+
 # Unity's own text files: the same line endings on every machine
 *.meta text eol=lf
 *.unity text eol=lf

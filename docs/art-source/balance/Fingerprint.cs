@@ -1,0 +1,4 @@
+using System; using System.Threading.Tasks; using DinoHunt.Arena; using DinoHunt.Batch; using DinoHunt.Core; using DinoHunt.Logging;
+public static class FP2{ public static void Main(){ foreach(var map in new[]{ArenaMap.FallenBase,default(ArenaMap)==ArenaMap.FallenBase?(ArenaMap)1:default(ArenaMap)}){ var hs=new ulong[200]; long lines=0;
+ Parallel.For(0,200,i=>{ulong s=(ulong)i+1,h=14695981039346656037UL; var k=new InMemoryEventSink(); MatchRunner.Run(new MatchConfig{pack=new PackConfig{enabled=false},seed=s,raptorCount=(int)(s%9)},new ArenaLayout{map=map,proceduralVariation=s%2==0},captureSink:k); foreach(var l in k.Lines)foreach(char c in l){h^=c;h*=1099511628211UL;} hs[i]=h; System.Threading.Interlocked.Add(ref lines,k.Lines.Count);});
+ ulong t=0; foreach(var h in hs)t=t*31+h; Console.WriteLine(map+" 200 matches, "+lines+" log lines, fingerprint "+t.ToString("x")); } } }

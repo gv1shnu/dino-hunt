@@ -67,12 +67,13 @@ Update this list in every pull request, so it always says where the work stands.
 
 **Next: v0.2, easier to get into**
 
-- [x] A first match that teaches the game
+- [ ] A first match that teaches the game: written and tested, but nobody has played it in the real game yet
 - [x] A trot for the raptor, so its feet don't slide
 - [ ] Less foot sliding on the soldiers
 - [x] Version number in the game's menus and logs, and a changelog
-- [ ] A gap in the sandbag wall in front of the soldiers' start
-- [ ] Names overlapping the radio boxes when watching an AI match
+- [x] Pause menu and end table easier to read
+- [ ] Fix a gap in the sandbag wall in front of the soldiers' start
+- [ ] Fix names overlapping the radio boxes when watching an AI match
 - [ ] New demo video with the version on screen
 
 **Later**
