@@ -1,5 +1,11 @@
 # Dino Hunt
 
+![Unity](https://img.shields.io/badge/unity-6-222222)
+![C#](https://img.shields.io/badge/C%23-scripts-68217A)
+![Rendering](https://img.shields.io/badge/rendering-URP-0B7285)
+![Platforms](https://img.shields.io/badge/platforms-WebGL%20%7C%20macOS%20%7C%20Windows-blue)
+![Deploy](https://img.shields.io/badge/deploy-GitHub%20Actions-2088FF)
+
 ![A raptor leaps at the player on the fallen base](docs/media/dino-hunt-loop.webp)
 
 Two squads of soldiers fight over a nest of eggs, and the raptors who laid them want them back.
