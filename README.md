@@ -58,34 +58,30 @@ company, so the first start needs one more step:
 | R | Roar |
 | Esc | Pause |
 
-## To do
+## How it works
 
-Update this list in every pull request, so it always says where the work stands.
+- The match runs on its own, in fixed steps, and knows nothing about pictures or sound. The same settings and seed always give the same match.
+- People and computer players send the same kind of commands into the match, so either can take any side.
+- Soldiers only know what they see, hear or are told over their team's radio.
+- The base, the guns and every sound are made by code when the game starts. The raptor and the soldiers are 3D models.
+- Whole matches can run without a screen, which is how the difficulty levels were measured.
 
-**Now: v0.1, getting it out**
+More in [docs](docs/README.md): [how the code is built](docs/ARCHITECTURE.md), [why things are the way they are](docs/DECISIONS.md)
+and [running many matches at once](docs/BATCH.md).
 
-- [x] Fallen base level, first person, play as Blue, Red or a raptor
-- [x] Better graphics and downloads for Mac and Windows
-- [ ] Web, Windows and Mac builds pass on GitHub
-- [ ] New version live on the website, downloads checked
-- [ ] Demo video public
-- [ ] Try the Windows version on a real Windows PC
+## Known limits
 
-**Next: v0.2, easier to get into**
+- One player only. There is no multiplayer yet.
+- The Windows version has not been tried on a real Windows PC, and Safari has not been tested.
+- It needs a keyboard and mouse, so it does not suit phones.
+- Soldiers' feet still slide a little.
+- You start behind a sandbag wall: step sideways first.
+- The random arena is much harder than the fallen base.
 
-- [ ] A first match that teaches the game
-- [ ] A trot for the raptor, so its feet don't slide
-- [ ] Less foot sliding on the soldiers
-- [ ] Version number in the game's menus and logs, and a changelog
-- [ ] New demo video with the version on screen
+## Next
 
-**Later**
-
-- [ ] Balance the random arena, which is much harder than the fallen base
-- [ ] Reasons to come back: progress, unlocks, more maps
-- [ ] Redo the raptor and soldier textures before the game earns money, because one tool used for them is licensed for non-commercial use only
-- [ ] Sign the Mac and Windows versions, so they open without a warning
-- [ ] Multiplayer, once single player is good
+Version 0.2 is on the branch [`v0.2-wip`](https://github.com/gv1shnu/dino-hunt/tree/v0.2-wip): a first match that teaches the game, a trot for the
+raptor, and clearer pause and end screens. After that: a fairer random arena, more maps, and multiplayer later.
 
 ## Working on it
 
@@ -112,6 +108,13 @@ A pull request to master builds the web, Windows and Mac versions. A push to mas
 
 - [Unity 6](https://unity.com) with its Universal Render Pipeline, Input System and uGUI packages, under Unity's own licences.
 - [Blender](https://www.blender.org) for the models, their skeletons and their movements.
-- TRELLIS by Microsoft (MIT licence) for the first shape of the soldier and the raptor.
+- [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) by Microsoft (MIT licence), an AI tool, for the first shape and colours of the soldier and the raptor.
 - [GameCI](https://game.ci) (MIT licence) for the builds.
 - The raptor, the soldiers, the base, the sounds and the effects are made for this game. No asset packs.
+
+## Licence
+
+There is no open licence yet. You are welcome to play the game and read the code; please ask before reusing any of it.
+
+The raptor and soldier textures need extra care: one tool behind them, NVIDIA's nvdiffrast, is licensed for non-commercial use only.
+They will be redone before the game earns any money.

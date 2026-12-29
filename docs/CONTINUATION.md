@@ -1,20 +1,20 @@
 # Picking this up again
 
-Read this first, then the **To do** list in the [main README](../README.md#to-do), which says what the current version needs.
+Read this first, then **Known limits** and **Next** in the [main README](../README.md#known-limits).
 Written 27 December 2026, after v0.1 went live.
 
 ## Where things stand
 
 - **Dino Hunt is now a game people play**, in first person: Blue soldiers and Red soldiers steal eggs, one raptor family defends them. A person plays one of them, the computer plays the rest. It began as a match you only watch; "Watch an AI match" is still in the menu.
 - **v0.1.0 is live** at https://www.vishnugandarapu.in/dino-hunt/, with downloads for Mac and Windows.
-- **Continue on the branch `v0.2-wip`.** It holds everything in v0.1 plus the unfinished v0.2: the raptor's trot, a first match that teaches the game, the version number in the game, clearer pause and end screens, and the soldier's source files. All 234 tests passed. Its README has the newest To do list. Nobody has played the teaching match in the real game yet.
+- **Continue on the branch `v0.2-wip`.** It holds everything in v0.1 plus the unfinished v0.2: the raptor's trot, a first match that teaches the game, the version number in the game, clearer pause and end screens, and the soldier's source files. All 234 tests passed. Its README has the to-do list. Nobody has played the teaching match in the real game yet.
 - **Demo video:** https://youtu.be/brlU8Y6j_qY
 - **Not tested:** the Windows version on a real PC, slower computers, the real Safari browser.
 - `GDD.md`, `RESEARCH.md`, `PYTHON.md` and the first part of `DECISIONS.md` were mostly written for the watch-only version. The match rules, determinism and batch tools in them still hold; "no human player" does not.
 
 ## What was decided
 
-Vishnu's decisions of 25 to 27 December 2026. They come before anything older in `docs/`.
+Decisions of 25 to 27 December 2026. They come before anything older in `docs/`.
 
 | Subject | Decision |
 | --- | --- |
@@ -29,15 +29,13 @@ Vishnu's decisions of 25 to 27 December 2026. They come before anything older in
 | Cost | Free to make and to play until the game has traction |
 | Match data | Everything in a match is logged, to train AI later. Desktop writes the logs; nothing is uploaded yet |
 | Versions | Each release gets a new number in the game and its own demo video that shows the number |
-| Repository | Stays private, so nothing public links to it. The website has the downloads |
-| Credits | No AI attribution in commits, pull requests, code, the game or its pages |
 | Testing | Play each version through properly before calling it done; mute the game in tests |
 
 Chosen while building, and open to change: three rounds by default, soldier rounds of 75 seconds (90 on Easy), raptor rounds of 150 seconds.
 
 ## How a release works
 
-1. Raise the version in Unity's Player settings and update the README's To do list.
+1. Raise the version in Unity's Player settings and update the README.
 2. Open a pull request to `master`. GitHub builds web, Windows and Mac. The first build after a long pause starts from scratch and can take about 45 minutes; that is not a hang.
 3. Merge with **Squash and merge**. Merging puts the web version and both downloads on the live site. Changes to only `.md` files or `docs/` don't rebuild it.
 4. Check the live game and both downloads, then publish the video.

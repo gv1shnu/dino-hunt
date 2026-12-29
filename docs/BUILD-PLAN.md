@@ -7,7 +7,7 @@ Dino Hunt becomes a first-person game with three sides: Blue soldiers and Red so
 
 ## Choices to approve
 
-**Set by Vishnu on 25 December 2026**
+**Set on 25 December 2026**
 
 - Two soldier teams and one raptor family. All three sides can be multiplayer; the standard setup has AI raptors.
 - Soldiers per team, number of eggs and number of raptors can be changed for each match.
@@ -17,7 +17,7 @@ Dino Hunt becomes a first-person game with three sides: Blue soldiers and Red so
 - Free to play until the game has traction.
 - Everything in a match is logged to train AI.
 
-**Going ahead with these unless Vishnu changes them**
+**Going ahead with these unless they change**
 
 | Choice | Plan | Why | Alternative |
 | --- | --- | --- | --- |
@@ -178,7 +178,7 @@ Each phase is one or more pull requests and ends with something you can try. Pha
 | --- | --- | --- |
 | 1. Foundations | A match setup screen for soldiers, eggs and raptors; tests on every push; Mac and Windows builds next to the web one; world rescaled to metres; a small online connection test | Tests pass in the workflow, all three builds open, and a browser and a desktop on different networks see each other move |
 | 2. Teams and rules | Raptors as a third side that a person or AI can control, the shared command system, match recording, wall collision, aimed shots, the raptor win rule, smarter raptor AI | Over 1,000 AI-only matches Blue and Red win equally often, within 5 points, and raptors win a fair share; and a recorded match replays to the same result |
-| 3. Showpiece | One small area at final desktop quality: a soldier, a rifle, tall grass and a raptor that stalks and pounces, playable from both sides | Vishnu plays it on a Mac and says it looks and feels right. Nothing else gets made until it does |
+| 3. Showpiece | One small area at final desktop quality: a soldier, a rifle, tall grass and a raptor that stalks and pounces, playable from both sides | It is played on a Mac, and looks and feels right. Nothing else gets made until it does |
 | 4. Single-player | All abilities, HUD, main menu, team choice, difficulty, match upload, replay from the other side | You can play a full match as a soldier or a raptor, from menu to scoreboard, and its file arrives in storage |
 | 5. Full art and sound | The rest of the arena, props, animations, effects and audio, in desktop and web versions | No placeholder or stock asset remains, and both versions meet the graphics targets |
 | 6. Multiplayer | Host and join by code, lobby with team choice, AI fill-in, lag smoothing and fair hits, handling players who leave | Ten players on web, Mac and Windows finish a match across different networks, and it stays playable at 150 ms of lag |
@@ -287,7 +287,7 @@ Tripo does not make sound. The raptor’s screech, footsteps, gunfire and ambien
 | Recording players’ matches raises privacy duties, more so for children | Store no personal details, give notice and an off switch, and check the rules before a wide public launch |
 | 4K art is too heavy for a browser download | Separate desktop and web versions of each asset, with a 60 MB target for the web build |
 
-## Needed from Vishnu
+## Still needed
 
 - [ ] Phase 1: a free Unity Cloud project linked to the game, with Relay turned on
 - [ ] Phase 1: someone with a Windows PC to open that build
